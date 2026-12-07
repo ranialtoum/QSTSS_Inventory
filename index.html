@@ -363,7 +363,7 @@ function cat(k){const c=C[k],ex=editId&&DB[k].find(x=>x.id===editId),r=ex||blank
  <form id="f" onsubmit="save(event,'${k}')">${c.f.filter(f=>f[0]!=="status").map(f=>input(f,r[f[0]])).join("")}
  <div class="full bar"><span>${T("الإجمالي","Total")}: <b id="tot">${fmt(total(k,r))}</b></span><button class="btn" id="sbtn">${ex?T("حفظ التعديل","Save changes"):T("حفظ وإضافة","Save & Add")}</button>${ex?`<button type="button" class="btn alt" onclick="go('${k}')">${T("إلغاء","Cancel")}</button>`:`<span class="muted">${T("يبقى المختبر/القسم ومقدم الطلب والأولوية ونوع البند والوحدة بعد الحفظ. تُحفظ البنود الجديدة بحالة «مسودة»، وتُغيَّر الحالة من القائمة في الجدول.","Lab/department, name, priority, item type and unit stay filled after saving. New items are saved as Draft; change the status from the list in the table.")}</span>`}</div></form></div>
  <div class="card"><div class="bar filters">${filterBar(k)}</div>
- <div class="bar"><b id="sum"></b><button class="btn sm" id="dupb" onclick="toggleDup('${k}')"></button><button class="btn sm alt" onclick="pickExcel()">${T("استيراد من Excel","Import from Excel")}</button><button class="btn sm alt" onclick="csv('${k}')">${T("تصدير CSV","Export CSV")}</button><select id="stsel" class="st" aria-label="${T("تغيير حالة المحدد","Change status of selected")}" onchange="setStatusSel('${k}',this.value)" hidden><option value=""></option>${L.status.map(o=>`<option value="${esc(o)}">${esc(tr(o))}</option>`).join("")}</select><button class="btn sm" id="mvsel" onclick="moveDlg('${k}')" hidden></button><button class="btn sm" id="delsel" style="background:#b00020" onclick="delSel('${k}')" hidden></button></div>
+ <div class="bar"><b id="sum"></b><button class="btn sm" id="dupb" onclick="toggleDup('${k}')"></button><button class="btn sm alt" onclick="pickExcel()">${T("استيراد من Excel","Import from Excel")}</button><button class="btn sm alt" onclick="csv('${k}')">${T("تصدير CSV","Export CSV")}</button><select id="stsel" class="st" aria-label="${T("تغيير حالة المحدد","Change status of selected")}" onchange="setStatusSel('${k}',this.value)" hidden><option value=""></option>${L.status.map(o=>`<option value="${esc(o)}">${esc(tr(o))}</option>`).join("")}</select><button class="btn sm" id="mvsel" onclick="moveDlg('${k}')" hidden></button><button class="btn sm" id="cpsel" onclick="copyDlg('${k}')" hidden></button><button class="btn sm" id="delsel" style="background:#b00020" onclick="delSel('${k}')" hidden></button></div>
  <div id="dup"></div><div class="wrap" id="tw"></div></div>`;}
 async function save(e,k){e.preventDefault();const f=e.target,r=toQAR(k,Object.fromEntries(new FormData(f)),true);
  const ex=editId&&DB[k].find(x=>x.id===editId);
@@ -476,6 +476,7 @@ function selAll(k,on){SEL=new Set(on?filtered(k).map(x=>x.id):[]);document.query
 function updSel(){const b=document.getElementById("delsel"),a=document.getElementById("selall"),n=document.querySelectorAll("#t input.sel").length;
  if(b){b.hidden=!SEL.size;b.textContent=`${T("حذف المحدد","Delete selected")} (${SEL.size})`;}
  const m=document.getElementById("mvsel");if(m){m.hidden=!SEL.size;m.textContent=`${T("نقل المحدد","Transfer selected")} (${SEL.size})…`;}
+ const c=document.getElementById("cpsel");if(c){c.hidden=!SEL.size;c.textContent=`${T("نسخ إلى مدرسة أخرى","Copy to another school")} (${SEL.size})…`;}
  const s=document.getElementById("stsel");if(s){s.hidden=!SEL.size;s.value="";s.options[0].textContent=`${T("تغيير حالة المحدد","Change status of selected")} (${SEL.size})…`;}
  if(a)a.checked=n>0&&SEL.size===n;}
 async function setStatusSel(k,v){const xs=DB[k].filter(x=>SEL.has(x.id));if(!v||!xs.length)return;
@@ -532,6 +533,44 @@ function moveDlg(k){const xs=DB[k].filter(x=>SEL.has(x.id));if(!xs.length)return
   if(await run(()=>BE.del(k,recs.map(r=>r.id)),T(`تم نقل ${recs.length} بند إلى ${where} ✓`,`Moved ${recs.length} items to ${where} ✓`))){SEL.clear();render();}
   else{toast(T(`نُسخت البنود إلى ${where} لكن تعذّر حذفها من هذه الصفحة. احذفها من هنا يدويًا.`,`The items were copied to ${where}, but could not be removed from this page. Please delete them here.`),true);SEL.clear();render();}};
  document.addEventListener("keydown",key,true);document.body.appendChild(d);fm.to.focus();}
+// ===== copy selected items to other schools (the originals stay here) =====
+async function otherList(t){return REMOTE?normData((await api({action:"list",school:t})).data):loadLocal(t);}
+async function otherSave(t,cat,recs){if(REMOTE)return api({action:"save",school:t,cat,records:recs});
+ const d=loadLocal(t);d[cat].push(...recs);saveLocal(t,d);}
+function copyDlg(k){const xs=DB[k].filter(x=>SEL.has(x.id));if(!xs.length)return;
+ const others=SCHOOLS.filter(s=>s.id!==school);
+ const prev=document.activeElement,d=document.createElement("div");d.className="dlg";
+ d.innerHTML=`<div class="dlgb" role="dialog" aria-modal="true" style="max-width:560px"><h3 style="margin-top:0">${T(`نسخ ${xs.length} بند إلى مدرسة أخرى`,`Copy ${xs.length} item${xs.length>1?"s":""} to another school`)}</h3>
+ <p class="muted" style="margin:0 0 10px">${T("من","From")}: <b>${esc(T(...(s=>[s.ar,s.en])(SCHOOLS.find(s=>s.id===school))))} – ${esc(tr(C[k].title))}</b><br>${xs.slice(0,6).map(x=>"• "+esc(x.item)).join("<br>")}${xs.length>6?`<br>… +${xs.length-6}`:""}</p>
+ <form style="grid-template-columns:1fr;gap:10px"><fieldset style="border:1px solid #ccc;border-radius:8px;padding:8px 12px"><legend>${T("إلى المدرسة (يمكن اختيار أكثر من مدرسة)","To school (you can pick more than one)")}</legend>
+ ${others.map(s=>`<label style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" name="sc" value="${s.id}" style="width:auto">${esc(T(s.ar,s.en))}</label>`).join("")}</fieldset>
+ <label class="req"><span>${T("إلى صفحة","To page")}</span><select name="to" required>${Object.keys(C).map(c=>`<option value="${c}" ${c===k?"selected":""}>${esc(tr(C[c].title))}${c===k?T(" (الصفحة نفسها)"," (same page)"):""}</option>`).join("")}</select></label>
+ <div id="cpf" style="display:grid;gap:10px"></div>
+ <label style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" name="draft" checked style="width:auto">${T("إرجاع الحالة إلى «مسودة» في المدرسة الأخرى","Set the status back to “Draft” in the other school")}</label>
+ <label style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" name="skip" checked style="width:auto">${T("تخطّي البنود الموجودة مسبقًا في تلك المدرسة","Skip items that school already has")}</label>
+ <p class="muted" style="margin:0">${T("تبقى البنود الأصلية هنا كما هي.","The original items stay here unchanged.")}</p>
+ <div class="bar" style="justify-content:flex-end"><button class="btn" data-ok>${T("نسخ","Copy")}</button><button type="button" class="btn alt" data-v="0">${T("إلغاء","Cancel")}</button></div></form></div>`;
+ const fm=d.querySelector("form"),body=()=>{const to=fm.to.value;d.querySelector("#cpf").innerHTML=to!==k?mvBody(k,to,xs):C[to].f.filter(f=>PLACE.includes(f[0])).map(f=>mvCtl(f,"keep")).join("");};
+ const close=()=>{document.removeEventListener("keydown",key,true);d.remove();if(prev&&prev.focus)prev.focus();};
+ const key=e=>{if(e.key==="Escape"){e.preventDefault();close();}};
+ fm.to.onchange=body;body();
+ d.addEventListener("click",e=>{if(e.target.closest('button[data-v="0"]')||e.target===d)close();});
+ fm.onsubmit=async e=>{e.preventDefault();const fd=new FormData(fm),to=fm.to.value,v=Object.fromEntries(fd),tgt=fd.getAll("sc");
+  if(!tgt.length){toast(T("اختر مدرسة واحدة على الأقل.","Choose at least one school."),true);return;}
+  const base=xs.map(x=>{const r=mapRec(k,to,x);for(const f of C[to].f){const nv=(v["mv_"+f[0]]||"").trim();if(!nv)continue;
+   if(PLACE.includes(f[0])||blankV(r[f[0]]))r[f[0]]=nv;}delete r.updated;delete r.school;if(v.draft)r.status=L.status[0];return r;});
+  fm.querySelector("[data-ok]").disabled=true;close();busyN++;header();
+  const msg=[];let bad=false;
+  try{for(const t of tgt){const nm=T(...(s=>[s.ar,s.en])(SCHOOLS.find(s=>s.id===t)));
+   try{let recs=base.map(r=>({...r,id:newId(),created:today()}));let skipped=0;
+    if(v.skip){const have=new Set((await otherList(t))[to].map(x=>sig(to,x)));const n=recs.length;
+     recs=recs.filter(r=>{const s=sig(to,r);if(have.has(s))return false;have.add(s);return true;});skipped=n-recs.length;}
+    if(recs.length)await otherSave(t,to,recs);
+    msg.push(`${nm}: ${T(`نُسخ ${recs.length}`,`copied ${recs.length}`)}${skipped?T(`، موجود مسبقًا ${skipped}`,`, already there ${skipped}`):""}`);}
+   catch(err){bad=true;msg.push(`${nm}: ${T("لم يتم النسخ – ","not copied – ")}${err.message}`);}}}
+  finally{busyN--;header();}
+  if(!bad)SEL.clear();toast(msg.join(" | ")+(bad?"":" ✓"),bad);if(!bad)render();};
+ document.addEventListener("keydown",key,true);document.body.appendChild(d);fm.querySelector('input[name="sc"]').focus();}
 
 // keep the first 3 columns in place while the table is scrolled sideways (fewer on narrow screens)
 function freeze(){const t=document.getElementById("t"),w=document.getElementById("tw");if(!t||!w||!t.rows.length)return;
@@ -722,6 +761,7 @@ function help(){return `<div class="card"><h2>${T("التعليمات","Instruct
  <li>${T("تُحفظ البنود الجديدة بحالة «مسودة». لتغيير حالة أي بند اختر الحالة من القائمة المنسدلة في عمود «الحالة» بالجدول، وتُحفظ فورًا.","New items are saved as Draft. To change an item's status, pick it from the dropdown in the table's Status column; it is saved immediately.")}</li>
  <li>${T("إذا كان هناك بند مشابه في نفس المختبر/القسم يظهر تنبيه قبل الحفظ. زر «فحص التكرار» يعرض كل البنود المتشابهة لجميع الموظفين؛ احذف المكرر أو اضغط «ليس تكرارًا».","If a similar item exists in the same lab/department you get a warning before saving. “Check duplicates” lists all similar items from all staff; delete the repeat or press “Not a duplicate”.")}</li>
  <li>${T("لنقل بنود إلى صفحة أخرى (مثل من «احتياجات الأقسام» إلى «الاحتياجات التكنولوجية») أو إلى مختبر/قسم آخر: حدّد البنود ثم اضغط «نقل المحدد»، واختر الصفحة والمختبر/القسم الجديد. إذا كانت الصفحة الجديدة تطلب حقولًا غير موجودة في البنود (مثل الوحدة أو نوع البند) فسيُطلب منك تعبئتها.","To move items to another page (e.g. from Department Needs to Technology Needs) or to another lab/department: tick the items, press “Transfer selected”, then choose the page and the new lab/department. If the new page needs fields the items don't have (such as Unit or Item Type), you'll be asked to fill them in.")}</li>
+ <li>${T("لنسخ بنود (أو مختبر/قسم كامل) إلى مدرسة أخرى: استخدم الفلتر لعرض المختبر/القسم، حدّد البنود (أو المربع في رأس الجدول لتحديد الكل الظاهر)، ثم اضغط «نسخ إلى مدرسة أخرى» واختر مدرسة أو أكثر. تبقى البنود الأصلية هنا، ويمكن تخطّي البنود الموجودة مسبقًا هناك.","To copy items (or a whole lab/department) to another school: filter to that lab/department, tick the items (or the box in the table header to select all shown), then click “Copy to another school” and pick one or more schools. The originals stay here, and items that school already has can be skipped.")}</li>
  <li>${T("لحذف عدة بنود معًا: ضع علامة في المربع بجانب رقم كل بند (أو المربع في رأس الجدول لتحديد الكل الظاهر)، ثم اضغط «حذف المحدد». وبالطريقة نفسها يمكن تغيير حالة البنود المحددة معًا من قائمة «تغيير حالة المحدد».","To delete several items together: tick the box next to each item's number (or the box in the table header to select all shown), then press “Delete selected”. In the same way, change the status of all ticked items at once from the “Change status of selected” list.")}</li>
  <li>${T("استخدم الفلاتر فوق الجدول (المختبر، مقدم الطلب، نوع البند، البحث).","Use the filters above the table (lab, person, item type, search).")}</li>
  <li>${T("لإضافة بنود كثيرة: «استيراد من Excel» بملف بنفس عناوين الأعمدة، ثم عدّل البنود في الموقع.","To add many items: “Import from Excel” with a file that has the same column titles, then edit the items on the site.")}</li>
