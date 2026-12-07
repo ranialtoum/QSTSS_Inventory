@@ -70,6 +70,24 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyEItECDo9tS40Ws6kQc_hN
 const YEAR="2027/2028", KEY="qstss_needs", REMOTE=!!API_URL;
 // 1 USD in QAR (the riyal is pegged to the dollar). Prices typed in USD are converted and saved in QAR.
 const USD_RATE=3.64;
+// Currencies offered next to every price box: [code, Arabic name, English name, value of 1 unit in QAR].
+// QAR and USD stay at the top and are fixed (the riyal is pegged to the dollar). The others are refreshed
+// once a day from a free exchange-rate service; the numbers here are only used if it can't be reached.
+const CUR=[["QAR","ريال قطري","Qatari Riyal",1],["USD","دولار أمريكي","US Dollar",USD_RATE],
+ ["EUR","يورو","Euro",3.9388],["GBP","جنيه إسترليني","British Pound",4.7257],["SAR","ريال سعودي","Saudi Riyal",0.9707],["AED","درهم إماراتي","UAE Dirham",0.9912],
+ ["KWD","دينار كويتي","Kuwaiti Dinar",11.7642],["BHD","دينار بحريني","Bahraini Dinar",9.6808],["OMR","ريال عماني","Omani Rial",9.4669],["JOD","دينار أردني","Jordanian Dinar",5.134],
+ ["EGP","جنيه مصري","Egyptian Pound",0.0675],["TRY","ليرة تركية","Turkish Lira",0.07138],["CNY","يوان صيني","Chinese Yuan",0.5454],["JPY","ين ياباني","Japanese Yen",0.02265],
+ ["INR","روبية هندية","Indian Rupee",0.03907],["PKR","روبية باكستانية","Pakistani Rupee",0.01317],["KRW","وون كوري","South Korean Won",0.002762],["MYR","رينغيت ماليزي","Malaysian Ringgit",0.8692],
+ ["SGD","دولار سنغافوري","Singapore Dollar",2.8094],["HKD","دولار هونغ كونغ","Hong Kong Dollar",0.4647],["CHF","فرنك سويسري","Swiss Franc",4.268],["CAD","دولار كندي","Canadian Dollar",2.5579],
+ ["AUD","دولار أسترالي","Australian Dollar",2.3958],["NZD","دولار نيوزيلندي","New Zealand Dollar",1.9578],["SEK","كرونة سويدية","Swedish Krona",0.3508]];
+const FIXED=["QAR","USD"],RATE=Object.fromEntries(CUR.map(c=>[c[0],c[3]]));let FX_DATE="";
+function setFx(o){if(!o||!o.r)return;for(const c of CUR)if(!FIXED.includes(c[0])&&+o.r[c[0]]>0)RATE[c[0]]=+o.r[c[0]];FX_DATE=o.d||"";}
+async function loadFx(){let c=null;try{c=JSON.parse(ls.get("qstss_fx")||"null");}catch(e){}
+ if(c)setFx(c);if(c&&Date.now()-c.t<12*36e5)return;
+ try{const j=await (await fetch("https://open.er-api.com/v6/latest/QAR")).json();if(j.result!=="success")return;
+  const r={};for(const x of CUR)if(+j.rates[x[0]]>0)r[x[0]]=Math.round(1e6/j.rates[x[0]])/1e6;
+  const o={t:Date.now(),d:String(j.time_last_update_utc||"").replace(/ \d\d:.*$/,""),r};setFx(o);ls.set("qstss_fx",JSON.stringify(o));
+  const f=document.getElementById("f");if(f&&typeof updTot==="function")updTot(f);}catch(e){}}
 // Schools: "id" keeps each school's data separate — don't change an id after people start entering data.
 const SCHOOLS=[
  {id:"umalsaneem",ar:"مدرسة قطر للعلوم والتكنولوجيا الثانوية – أم السنيم",en:"QSTSS – Um Alsaneem"},
@@ -243,13 +261,14 @@ function render(){const h=document.documentElement;h.lang=lang;h.dir=lang==="ar"
 
 // ===== currency: prices can be typed in USD and are saved in QAR =====
 const PK=k=>k==="subs"?"cost":"price";
-function toQAR(k,r,note){const p=PK(k);
- if(r._cur==="USD"&&r[p]!==""&&r[p]!=null&&!isNaN(+r[p])){const usd=+r[p];r[p]=String(Math.round(usd*USD_RATE*100)/100);
-  if(note&&C[k].f.some(f=>f[0]==="notes")){const n=`السعر الأصلي / Original price: ${usd} USD`;if(!(r.notes||"").includes(n))r.notes=r.notes?r.notes+" — "+n:n;}}
+function toQAR(k,r,note){const p=PK(k),cur=r._cur||"QAR",rate=RATE[cur];
+ if(cur!=="QAR"&&rate&&r[p]!==""&&r[p]!=null&&!isNaN(+r[p])){const v=+r[p];r[p]=String(Math.round(v*rate*100)/100);
+  if(note&&C[k].f.some(f=>f[0]==="notes")){const n=`السعر الأصلي / Original price: ${v} ${cur} (1 ${cur} = ${rate} QAR)`;if(!(r.notes||"").includes(n))r.notes=r.notes?r.notes+" — "+n:n;}}
  delete r._cur;return r;}
-function updTot(f){const r=Object.fromEntries(new FormData(f)),p=PK(view),raw=r[p],usd=r._cur==="USD";toQAR(view,r);
+function updTot(f){const r=Object.fromEntries(new FormData(f)),p=PK(view),raw=r[p],cur=r._cur||"QAR";toQAR(view,r);
  document.getElementById("tot").textContent=fmt(total(view,r));
- const h=document.getElementById("curhint");if(h)h.textContent=usd&&raw?`${raw} USD = ${fmt(r[p])} (1 USD = ${USD_RATE} ${T("ر.ق","QAR")})`:"";}
+ const h=document.getElementById("curhint");if(h)h.textContent=cur!=="QAR"&&raw?`${raw} ${cur} = ${fmt(r[p])} (1 ${cur} = ${RATE[cur]} ${T("ر.ق","QAR")}${FIXED.includes(cur)?"":FX_DATE?T(" – أسعار "," – rates of ")+FX_DATE:T(" – سعر تقريبي"," – approximate rate")})`:"";}
+const curSel=()=>`<select name="_cur" aria-label="${T("العملة","Currency")}" style="max-width:9.5em">${CUR.map((c,i)=>`${i===2?`<option disabled>──────────</option>`:""}<option value="${c[0]}">${c[0]} – ${T(c[1],c[2])}</option>`).join("")}</select>`;
 
 function pick(){const cnt=id=>{const d=REMOTE?(()=>{try{return normData(JSON.parse(ls.get("qstss_cache:"+id)||"{}"))}catch(e){return normData()}})():loadLocal(id);return Object.keys(C).reduce((s,k)=>s+d[k].length,0);};
  return `<div class="card"><h2>${T("اختر المدرسة","Choose your school")}</h2>
@@ -334,7 +353,7 @@ function input(f,val){const [k,lab,t,o,req]=f,v=esc(val);let h;
  else if(t==="ta") h=`<textarea name="${k}" rows="2">${v}</textarea>`;
  else if(t==="dl") h=`<input name="${k}" list="dl_${k}" value="${v}" ${req?"required":""}><datalist id="dl_${k}">${L[o].map(x=>`<option value="${esc(x)}">`).join("")}</datalist>`;
  else h=`<input name="${k}" type="${t==="n"?"number":t==="d"?"date":"text"}" ${t==="n"?'min="0" step="any"':""} value="${v}" ${req?"required":""}>`;
- if(k==="price"||k==="cost")h=`<span class="money">${h}<select name="_cur" aria-label="${T("العملة","Currency")}"><option value="QAR">${T("ر.ق","QAR")}</option><option value="USD">${T("دولار $","USD $")}</option></select></span><small class="muted" id="curhint"></small>`;
+ if(k==="price"||k==="cost")h=`<span class="money">${h}${curSel()}</span><small class="muted" id="curhint"></small>`;
  return `<label class="${req?"req":""} ${t==="ta"?"full":""}"><span>${esc(tr(lab))}</span>${h}</label>`;}
 const blank=k=>({status:L.status[0],...(sticky[k]||{}),by:sticky.by||(AUTH?AUTH.user.name:"")});
 function cat(k){const c=C[k],ex=editId&&DB[k].find(x=>x.id===editId),r=ex||blank(k);
@@ -373,7 +392,7 @@ const PROXIES=[u=>["https://r.jina.ai/"+u,{headers:{"X-Return-Format":"html"}}],
 async function getPage(u,mk){const c=new AbortController(),h=setTimeout(()=>c.abort(),mk===PROXIES[0]?25000:8000),[url,opt]=mk(u);
  try{const r=await fetch(url,{...opt,signal:c.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.text();}finally{clearTimeout(h);}}
 const CURS={"US$":"USD","$":"USD","USD":"USD","QAR":"QAR","QR":"QAR","ر.ق":"QAR","€":"EUR","EUR":"EUR","£":"GBP","GBP":"GBP","AED":"AED","SAR":"SAR"};
-const curOf=s=>{const m=String(s||"").match(/US\$|\$|USD|QAR|\bQR\b|ر\.ق|€|EUR|£|GBP|AED|SAR/i);return m?CURS[m[0].toUpperCase()]||"":"";};
+const curOf=s=>{const m=String(s||"").match(new RegExp("US\\$|\\$|\\bQR\\b|ر\\.ق|€|£|\\b("+CUR.map(c=>c[0]).join("|")+")\\b","i"));return m?CURS[m[0].toUpperCase()]||m[0].toUpperCase():"";};
 const numOf=v=>{const m=String(v??"").replace(/,/g,"").match(/\d+(\.\d+)?/);return m?String(+m[0]):"";};
 const BLOCKED=/just a moment|access denied|robot check|attention required|captcha|are you a human|forbidden|not found|error|verify you|unusual traffic/i;
 function parseProduct(html){const d=new DOMParser().parseFromString(html,"text/html"),o={name:"",spec:"",price:"",cur:"",brand:""};
@@ -417,13 +436,13 @@ async function fillFromLink(){const inp=document.getElementById("lnk"),b=documen
  if(sf)(set(sf,best.spec)?got:miss).push(T("المواصفات","specifications"));
  if(has("brand"))set("brand",best.brand);
  let cw="";
- if(set(PK(k),best.price)){got.push(T("السعر","price"));f.elements._cur.value=best.cur==="USD"?"USD":"QAR";
-  cw=best.cur==="USD"?T(" السعر بالدولار وسيُحوَّل إلى الريال."," The price is in USD and will be converted to QAR.")
-   :best.cur==="QAR"?"":best.cur?T(` تنبيه: السعر في الموقع بعملة ${best.cur} — حوّله إلى الريال أو الدولار.`,` Warning: the site's price is in ${best.cur} — convert it to QAR or USD.`)
+ if(set(PK(k),best.price)){got.push(T("السعر","price"));const known=!!RATE[best.cur];f.elements._cur.value=known?best.cur:"QAR";
+  cw=best.cur==="QAR"?"":known?T(` السعر بعملة ${best.cur} وسيُحوَّل إلى الريال.`,` The price is in ${best.cur} and will be converted to QAR.`)
+   :best.cur?T(` تنبيه: السعر في الموقع بعملة ${best.cur} غير الموجودة في القائمة — حوّله يدويًا.`,` Warning: the site's price is in ${best.cur}, which isn't in the list — convert it yourself.`)
    :T(" تحقق من عملة السعر."," Check the price currency.");}
  else miss.push(T("السعر","price"));
  updTot(f);
- msg.className=miss.length||(best.cur&&best.cur!=="USD"&&best.cur!=="QAR")?"warn":"muted";
+ msg.className=miss.length||(best.cur&&!RATE[best.cur])?"warn":"muted";
  msg.textContent=T("تمت قراءة: ","Filled in: ")+got.join(T("، ",", "))+"."+(miss.length?T(" لم يُعثر على: "," Not found: ")+miss.join(T("، ",", "))+".":"")+cw+T(" راجع البيانات وأضف الكمية والخيار المطلوب."," Check the details and add the quantity and the option you need.");
  if(f.elements.qty)f.elements.qty.focus();}
 
@@ -698,7 +717,7 @@ function help(){return `<div class="card"><h2>${T("التعليمات","Instruct
  <li>${T("اختر مدرستك أولًا. يمكنك تغييرها من زر «تغيير المدرسة» أعلى الصفحة.","Choose your school first. You can change it with the “Change school” button at the top.")}</li>
  <li>${T("اختر الصفحة المناسبة من الشريط العلوي، وعبّئ الحقول (المعلّمة بـ * إلزامية). يُحسب الإجمالي تلقائيًا.","Pick the right page from the top bar and fill in the fields (* = required). The total is calculated automatically.")}</li>
  <li>${T("للتعبئة السريعة: ألصق رابط المنتج في خانة «تعبئة من الرابط» أعلى النموذج، فيُملأ الاسم والمواصفات والسعر تلقائيًا إن أمكن. راجع البيانات دائمًا وأضف الكمية والخيار المطلوب. بعض المواقع تمنع القراءة الآلية.","Quick fill: paste a product link in “Fill from link” above the form and the name, specifications and price are filled in when possible. Always check them and add the quantity and the option you need. Some sites block automatic reading.")}</li>
- <li>${T(`يمكن إدخال السعر بالدولار: اختر «دولار $» بجانب خانة السعر، فيُحوَّل تلقائيًا إلى الريال (1 دولار = ${USD_RATE} ر.ق) ويُحفظ بالريال.`,`Prices can be entered in USD: choose “USD $” next to the price box and it is converted to QAR automatically (1 USD = ${USD_RATE} QAR) and saved in QAR.`)}</li>
+ <li>${T(`يمكن إدخال السعر بعملات أخرى: اختر العملة من القائمة بجانب خانة السعر (الريال والدولار في أعلاها)، فيُحوَّل السعر تلقائيًا إلى الريال القطري ويُحفظ بالريال، ويُسجَّل السعر الأصلي في الملاحظات. الدولار ثابت (1 دولار = ${USD_RATE} ر.ق)، وأسعار العملات الأخرى تُحدَّث يوميًا.`,`Prices can be entered in other currencies: pick the currency in the list next to the price box (QAR and USD are at the top). The price is converted to Qatari riyals automatically and saved in QAR, and the original price is noted in Notes. USD is fixed (1 USD = ${USD_RATE} QAR); the other rates are updated daily.`)}</li>
  <li>${T("بعد «حفظ وإضافة» يبقى المختبر/القسم ومقدم الطلب والأولوية ونوع البند والوحدة، فتكتب البند التالي مباشرة.","After “Save & Add”, the lab/department, name, priority, item type and unit stay filled, so you can type the next item straight away.")}</li>
  <li>${T("تُحفظ البنود الجديدة بحالة «مسودة». لتغيير حالة أي بند اختر الحالة من القائمة المنسدلة في عمود «الحالة» بالجدول، وتُحفظ فورًا.","New items are saved as Draft. To change an item's status, pick it from the dropdown in the table's Status column; it is saved immediately.")}</li>
  <li>${T("إذا كان هناك بند مشابه في نفس المختبر/القسم يظهر تنبيه قبل الحفظ. زر «فحص التكرار» يعرض كل البنود المتشابهة لجميع الموظفين؛ احذف المكرر أو اضغط «ليس تكرارًا».","If a similar item exists in the same lab/department you get a warning before saving. “Check duplicates” lists all similar items from all staff; delete the repeat or press “Not a duplicate”.")}</li>
@@ -709,6 +728,7 @@ function help(){return `<div class="card"><h2>${T("التعليمات","Instruct
  <li>${T("البنود بحالة «طلب عروض أسعار» تظهر في صفحة RFQ للطباعة.","Items with status “RFQ” appear on the RFQ page, ready to print.")}</li>
  <li>${T("زر English / العربية أعلى الصفحة يبدّل لغة الموقع.","The English / العربية button at the top switches the language.")}</li></ol></div>`;}
 
+loadFx();
 if(school)pickSchool(school);else render();
 </script>
 </body>
