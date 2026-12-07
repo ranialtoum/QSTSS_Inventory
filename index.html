@@ -109,6 +109,7 @@ reason:["البرنامج الأكاديمي / Academic program","التطوير
 resType:["كتاب مطبوع / Printed Book","كتاب إلكتروني / E-book","موقع إلكتروني / Website","صحيفة / Newspaper","مجلة / Magazine","قاعدة بيانات / Database","وسائط متعددة / Multimedia"],
 lang:["العربية / Arabic","الإنجليزية / English","ثنائي اللغة / Bilingual"],
 aud:["الطلاب / Students","المعلمون / Teachers","الطلاب والمعلمون / Students & Teachers","الإداريون / Staff"],
+furnType:["أثاث / Furniture","مستلزمات صفية / Classroom Supplies","مستلزمات مكتبية / Office Supplies","قرطاسية / Stationery","مستلزمات تنظيف / Cleaning Supplies","أخرى / Other"],
 needType:["أدوات ومستلزمات / Tools & Supplies","وسائل تعليمية / Teaching Aids","أثاث / Furniture","قرطاسية / Stationery","خدمات / Services","الأنشطة اللامنهجية المدفوعة / Paid Extracurricular Activities","أخرى / Other"],
 grade:["الصف السابع / G7","الصف الثامن / G8","الصف التاسع / G9","الصف العاشر / G10","الصف الحادي عشر / G11","الصف الثاني عشر / G12","جميع الصفوف / All Grades"],
 techCat:["حاسوب محمول / Laptop","حاسوب مكتبي / Desktop","جهاز لوحي / Tablet","شاشة تفاعلية / Interactive Display","جهاز عرض / Projector","طابعة أو ماسح / Printer-Scanner","شبكات وخوادم / Network & Servers","برمجيات وتراخيص / Software & Licenses","صوتيات ومؤتمرات الفيديو / Audio & Video Conferencing","تصوير وإنتاج إعلامي / Photography & Media","أنظمة أمنية وحضور / Security & Attendance","اتصالات / Communications","ملحقات / Accessories","أخرى / Other"],
@@ -131,7 +132,8 @@ tech:{title:"الاحتياجات التكنولوجية | Technology Needs",f:[
 dept:{title:"احتياجات الأقسام | Department Needs",f:[DEPT,["needType","نوع الاحتياج / Need Type","s","needType"],["item","اسم الصنف / Item","t","",1],SPEC,["purpose","الغرض / المبرر | Purpose / Justification","t"],UNIT,QTY,PRICE,["reqBy","الموعد المطلوب / Required By","d"],...TAIL]},
 labs:{title:"المختبرات | Labs",f:[["lab","المختبر / Lab","s","labs",1],["itemType","نوع البند / Item Type","s","itemType",1],["item","اسم الصنف / Item","t","",1],SPEC,BRAND,URLF,UNIT,QTY,PRICE,...TAIL]},
 research:{title:"البحث العلمي | Scientific Research",f:[["itemType","نوع البند / Item Type","s","itemType",1],["item","اسم الصنف / Item","t","",1],SPEC,["purpose","الغرض من الشراء / Purpose","t"],BRAND,URLF,UNIT,QTY,PRICE,...TAIL]},
-comp:{title:"المسابقات | Competitions",f:[["competition","اسم المسابقة / Competition","t","",1],["club","النادي المرتبط / Related Club","t"],["lab","المختبر المرتبط / Related Lab","s","labs"],["itemType","نوع البند / Item Type","s","itemType",1],["item","اسم الصنف / Item","t","",1],SPEC,["purpose","الغرض من الشراء / Purpose","t"],BRAND,URLF,UNIT,QTY,PRICE,...TAIL]}
+comp:{title:"المسابقات | Competitions",f:[["competition","اسم المسابقة / Competition","t","",1],["club","النادي المرتبط / Related Club","t"],["lab","المختبر المرتبط / Related Lab","s","labs"],["itemType","نوع البند / Item Type","s","itemType",1],["item","اسم الصنف / Item","t","",1],SPEC,["purpose","الغرض من الشراء / Purpose","t"],BRAND,URLF,UNIT,QTY,PRICE,...TAIL]},
+furn:{title:"الأثاث والمستلزمات | Furniture & Supplies",f:[DEPT,["furnType","النوع / Type","s","furnType",1],["item","اسم الصنف / Item","t","",1],SPEC,["location","موقع الاستخدام / Location","t"],BRAND,URLF,UNIT,QTY,PRICE,...TAIL]}
 };
 // Fields kept after "Save & Add" so the next item is faster
 const STICKY=["lab","dept","priority","status","itemType","unit","competition","club"];
@@ -711,7 +713,7 @@ function dash(){let T0=0,N=0,NP=0,PEND=0;
  <div class="card"><h3>${T("حسب الفئة","By Category")}</h3><div class="wrap"><table><thead><tr><th>${T("الفئة","Category")}</th><th>${T("عدد البنود","Items")}</th><th>${T("الإجمالي","Total")}</th><th>${T("دون سعر","No Price")}</th><th>${T("بانتظار الاعتماد","Pending")}</th></tr></thead><tbody>${rows}</tbody></table></div></div>
  <div class="card"><h3>${T("سجل المختبرات","Labs Register")}</h3><div class="wrap"><table><thead><tr><th>${T("المختبر","Lab")}</th><th>${T("عدد البنود","Items")}</th><th>${T("مستهلكات","Consumables")}</th><th>${T("أصول","Assets")}</th><th>${T("الإجمالي","Total")}</th></tr></thead><tbody>${labRows}</tbody></table></div></div>`;}
 
-function rfq(){const srcs=[["tech",C.tech.title],["books",C.books.title],["research",C.research.title],["comp",C.comp.title],["dept",C.dept.title],...L.labs.map(l=>["lab:"+l,l])];
+function rfq(){const srcs=[["tech",C.tech.title],["books",C.books.title],["research",C.research.title],["comp",C.comp.title],["dept",C.dept.title],["furn",C.furn.title],...L.labs.map(l=>["lab:"+l,l])];
  if(!srcs.some(s=>s[0]===rfqSrc)) rfqSrc="tech";
  const items=(rfqSrc.startsWith("lab:")?DB.labs.filter(x=>x.lab===rfqSrc.slice(4)):DB[rfqSrc]).filter(x=>x.status===L.status[4]);
  return `<div class="card"><div class="bar noprint"><label>${T("مصدر الطلب","Source")}<select onchange="rfqSrc=this.value;render()">${srcs.map(([v,t])=>`<option value="${esc(v)}" ${v===rfqSrc?"selected":""}>${esc(tr(t))}</option>`).join("")}</select></label><button class="btn" onclick="print()">${T("طباعة","Print")}</button></div>
