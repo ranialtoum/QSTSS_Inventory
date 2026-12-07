@@ -246,7 +246,7 @@ function header(){const out=REMOTE&&!AUTH,inSchool=!out&&school&&!NODB.includes(
  ${REMOTE&&AUTH?`<button class="hbtn" onclick="go('account')" title="${T("تغيير كلمة المرور","Change password")}">👤 ${esc(AUTH.user.name)}</button>${isAdmin()?`<button class="hbtn" onclick="go('users')">${T("المستخدمون","Users")}${AUTH.user.pending?` <span class="chip bad" title="${T("بانتظار الموافقة","Waiting for approval")}">${AUTH.user.pending}</span>`:""}</button>`:""}<button class="hbtn" onclick="logout()">${T("تسجيل الخروج","Sign out")}</button>`:""}
  <button class="hbtn" onclick="setLang()" lang="${lang==="ar"?"en":"ar"}">${lang==="ar"?"English":"العربية"}</button></div>`;}
 function nav(){const n=document.getElementById("nav");if(NODB.includes(view)||!DB||(REMOTE&&!AUTH)){n.innerHTML="";return;}
- const tabs=[["dash","لوحة الملخص | Dashboard"],...Object.entries(C).map(([k,v])=>[k,v.title]),["rfq","طلب عروض أسعار | RFQ"],["data","البيانات | Data"],["help","التعليمات | Help"]];
+ const tabs=[["dash","لوحة الملخص | Dashboard"],...Object.entries(C).map(([k,v])=>[k,v.title]),["rfq","طلب عروض أسعار | RFQ"],["data","البيانات | Data"],["statuses","حالات الطلب | Statuses"],["help","التعليمات | Help"]];
  n.innerHTML=tabs.map(([k,t])=>`<button class="${k===view?"on":""}" onclick="go('${k}')">${esc(tr(t))}</button>`).join("");}
 function render(){const h=document.documentElement;h.lang=lang;h.dir=lang==="ar"?"rtl":"ltr";
  document.title=T("حصر احتياجات المدارس","School Needs Inventory")+(school&&view!=="pick"?" – "+SN(school):"");
@@ -255,7 +255,7 @@ function render(){const h=document.documentElement;h.lang=lang;h.dir=lang==="ar"
  if(view==="account"){a.innerHTML=account();return;}
  if(view==="users"){a.innerHTML=usersView();return;}
  if(view!=="pick"&&!DB){a.innerHTML=loadErr?`<div class="card"><h2>${T("تعذّر الاتصال بالجدول المشترك","Could not reach the shared sheet")}</h2><p class="warn">${esc(loadErr)}</p><button class="btn" onclick="refresh()">${T("إعادة المحاولة","Try again")}</button></div>`:`<div class="card">${T("جارٍ تحميل البيانات…","Loading data…")}</div>`;return;}
- a.innerHTML=view==="pick"?pick():view==="dash"?dash():view==="rfq"?rfq():view==="data"?data():view==="help"?help():view==="import"?importView():cat(view);
+ a.innerHTML=view==="pick"?pick():view==="dash"?dash():view==="rfq"?rfq():view==="data"?data():view==="statuses"?statuses():view==="help"?help():view==="import"?importView():cat(view);
  const f=document.getElementById("f");
  if(f){f.oninput=()=>{dirty=true;updTot(f);};updTable(view);}}
 
@@ -751,6 +751,25 @@ function data(){const li=REMOTE?localItems():{n:0},legacy=!REMOTE&&ls.get(KEY);
  <label class="btn alt">${T("استعادة نسخة احتياطية","Restore backup")}<input type="file" accept=".json" hidden onchange="imp(this.files[0]);this.value=''"></label></div>
  <h3>CSV</h3><div class="bar">${Object.keys(C).map(k=>`<button class="btn sm alt" onclick="csv('${k}')">${esc(tr(C[k].title))}</button>`).join("")}</div>
  ${!REMOTE?`<button class="btn sm" style="background:#b00" onclick="clearAll()">${T("مسح كل بيانات هذه المدرسة","Clear all data for this school")}</button>`:""}</div>`;}
+// ===== what each request status means =====
+const ST_INFO=[
+ ["أُدخل البند لكنه غير نهائي، ويمكن لمقدم الطلب تعديله. كل بند جديد أو مستورد أو منسوخ يبدأ بهذه الحالة.","The item has been entered but isn't final; the requester can still edit it. Every new, imported or copied item starts here."],
+ ["الطلب مكتمل ومرسَل للاعتماد. يُحسب في لوحة الملخص ضمن «طلبات بانتظار الاعتماد».","The request is complete and sent for approval. Counted on the Dashboard under “Pending approval”."],
+ ["وافقت الإدارة على الشراء.","Management has agreed to buy it."],
+ ["لن يتم شراؤه. يبقى البند في القائمة كسجل، ويمكن تغيير حالته لاحقًا عند الحاجة.","It won't be bought. The item stays in the list as a record, and its status can be changed later if needed."],
+ ["البند جاهز لطلب عروض أسعار من الموردين، ويظهر في صفحة «طلب عروض أسعار» مجمّعًا وجاهزًا للطباعة.","Ready to ask suppliers for quotes. It appears on the “RFQ” page, grouped and ready to print."],
+ ["تم إصدار أمر الشراء أو الدفع.","The order has been placed or paid."],
+ ["تم استلام البند في المدرسة. هذه هي المرحلة الأخيرة.","The item has been delivered to the school. This is the last step."]];
+function statuses(){const n=s=>Object.keys(C).reduce((a,k)=>a+DB[k].filter(x=>x.status===s).length,0);
+ const flow=[0,1,2,4,5,6].map(i=>`<b>${esc(tr(L.status[i]))}</b>`).join(T(" ← "," → "));
+ return `<div class="card"><h2>${T("حالات الطلب","Request statuses")}</h2>
+ <p>${T("توضّح الحالة المرحلة التي وصل إليها كل طلب، من الإدخال حتى الاستلام. الترتيب المعتاد:","The status shows how far each request has got, from first entry to delivery. The usual order:")}</p>
+ <p style="font-size:1.05em">${flow}</p><p class="muted">${T(`أو «${tr(L.status[3])}» بعد «${tr(L.status[1])}».`,`Or “${tr(L.status[3])}” after “${tr(L.status[1])}”.`)}</p>
+ <div class="wrap"><table><thead><tr><th>${T("الحالة","Status")}</th><th>${T("المعنى","What it means")}</th><th>${T("عدد البنود الآن","Items now")}</th></tr></thead><tbody>
+ ${L.status.map((s,i)=>`<tr><td><b>${esc(tr(s))}</b></td><td>${esc(T(...ST_INFO[i]))}</td><td>${n(s)}</td></tr>`).join("")}</tbody></table></div>
+ <h3>${T("تغيير الحالة","Changing a status")}</h3><ul>
+ <li>${T("اختر الحالة الجديدة من القائمة المنسدلة في عمود «الحالة» بالجدول، وتُحفظ فورًا.","Pick the new status from the drop-down in the table's “Status” column; it saves straight away.")}</li>
+ <li>${T("لتغيير عدة بنود معًا: حدّدها ثم استخدم «تغيير حالة المحدد».","To change several items at once: tick them, then use “Change status of selected”.")}</li></ul></div>`;}
 function help(){return `<div class="card"><h2>${T("التعليمات","Instructions")}</h2><ol>
  <li>${T("لكل موظف حساب خاص (اسم مستخدم وكلمة مرور). أنشئ حسابك من «ليس لديك حساب؟ أنشئ حسابًا» في صفحة الدخول، وتستطيع الدخول بعد موافقة المسؤول من صفحة «المستخدمون». لتغيير كلمة المرور اضغط على اسمك أعلى الصفحة، وعند الانتهاء اضغط «تسجيل الخروج» خاصة على الأجهزة المشتركة.","Each person has their own account (username and password). Create yours with “No account yet? Create one” on the sign-in page; you can sign in once an admin approves it on the Users page. To change your password, click your name at the top; when you finish, press “Sign out”, especially on shared computers.")}</li>
  <li>${T("اختر مدرستك أولًا. يمكنك تغييرها من زر «تغيير المدرسة» أعلى الصفحة.","Choose your school first. You can change it with the “Change school” button at the top.")}</li>
