@@ -13,7 +13,7 @@ header h1{margin:0;font-size:20px}header p{margin:4px 0 0;opacity:.9;font-size:1
 .chip{font-size:12px;padding:4px 10px;border-radius:20px;background:#ffffff22}.chip.bad{background:#ffd54f;color:#222}
 nav{display:flex;flex-wrap:wrap;gap:4px;background:#fff;padding:8px 12px;border-bottom:1px solid #ddd;position:sticky;top:0;z-index:5}
 nav:empty{display:none}
-nav button{border:0;background:#eee;padding:8px 12px;border-radius:6px;cursor:pointer;font:inherit;font-size:13px}nav button.on{background:var(--p);color:#fff}
+nav button{border:0;background:#eee;padding:8px 12px;border-radius:6px;cursor:pointer;font:inherit;font-size:13px}nav button.op{background:#f3ead7}nav button.on{background:var(--p);color:#fff}nav .sep{width:1px;background:#ccc;margin:2px 4px}
 main{padding:16px;max-width:1400px;margin:auto}
 .card{background:#fff;border-radius:10px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px #0001}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
@@ -115,6 +115,8 @@ grade:["الصف السابع / G7","الصف الثامن / G8","الصف ال�
 techCat:["حاسوب محمول / Laptop","حاسوب مكتبي / Desktop","جهاز لوحي / Tablet","شاشة تفاعلية / Interactive Display","جهاز عرض / Projector","طابعة أو ماسح / Printer-Scanner","شبكات وخوادم / Network & Servers","برمجيات وتراخيص / Software & Licenses","صوتيات ومؤتمرات الفيديو / Audio & Video Conferencing","تصوير وإنتاج إعلامي / Photography & Media","أنظمة أمنية وحضور / Security & Attendance","اتصالات / Communications","ملحقات / Accessories","أخرى / Other"],
 techReq:["جديد / New","استبدال / Replacement","ترقية / Upgrade","صيانة / Maintenance"],
 techItems:["أجهزة كمبيوتر محمولة / Laptops","أجهزة كمبيوتر محمولة للمسابقات الدولية (WorldSkills) / Laptops for International Competitions","أجهزة كمبيوتر محمولة Apple لتدريس تكنولوجيا التصميم / Apple Laptops – Design Technology","جهاز كمبيوتر مكتبي / Desktop PC","جهاز كمبيوتر متكامل احترافي – المكتبة الرقمية / Professional All-in-One PC – Digital Library","جهاز لوحي (تابلت) / Tablet","شاشات عرض تفاعلية (ذكية) متنقلة / Mobile Interactive Displays","أجهزة عرض تفاعلية / Interactive Projectors","شاشات تلفزيون / TV Screens","جهاز عرض بصري / Visualizer","نظام مؤتمرات الفيديو / Video Conferencing","نظام صوت احترافي سقفي / Professional In-Ceiling Audio System","طابعة بطاقات / ID Card Printer","طابعة Plotter / Plotter Printer","طابعة HP / HP Printer","آلة تصوير HP / HP Copier","أجهزة مسح ضوئي سريعة / High-Speed Scanners","قارئ باركود / Barcode Readers","أجهزة بصمة للموظفين / Staff Biometric Devices","نظام كاميرات مراقبة / Indoor & Outdoor CCTV System","هواتف أرضية / Landline Phones","كاميرا Sony α7 IV / Camera Body","عدسة Sony FE 24-70mm f/2.8 GM / Lens","عدسة Sony FE 50mm f/1.8 / Lens","عدسة Sony FE 85mm f/1.8 / Lens","نظام ميكروفون لاسلكي RØDE Wireless GO II / Wireless Microphone System","حامل Manfrotto ONE Carbon / Carbon Tripod with Fluid Head","بطاقات ذاكرة SDXC V90 أو CFexpress / Memory Cards","حامل فيديو احترافي Manfrotto / Professional Video Tripod","جهاز تلقين / Teleprompter","بطاريات Sony NP-FZ100 مع شاحن / Extra Batteries + Dual Charger","إضاءة Aputure LS C300d II / Professional Lighting","حامل إضاءة C-Stand / Light Stand","فلاش للكاميرا / Detachable Camera Flash","جهاز إرسال فيديو لاسلكي / Wireless Video Transmitter"],
+printType:["المطبوعات (غير المدرجة في العقود المركزية) / Printed Materials (not in central contracts)","الأحبار وقطع الغيار للآلات (المدرجة في العقود المركزية) / Ink & Machine Spare Parts (in central contracts)","البنرات واللوحات الإعلانية / Banners & Signboards"],
+hospType:["الضيافة / Hospitality","لوازم التنظيف (إجمالي) / Cleaning Supplies (total)"],
 labs:["مختبر الطائرات المسيّرة / Drones Lab","مختبر الفيزياء التطبيقية / Applied Physics Lab","مختبر المحاكاة الطبية / Medical Simulation Lab","مختبر التحليل الكيميائي / Chemical Analysis Lab","مختبر التصميم الهندسي / Engineering Design Lab","مختبر الاتصالات / Communication Lab","مختبر التصنيع الرقمي / Fab Lab","مختبر الشبكات / Networking Lab","مختبر علوم الفضاء / Space Science Lab","مختبر علوم الحاسوب / CS Lab","مختبر اللغات / Languages Lab","مختبر الواقع المعزز / AR Lab","مختبر الواقع الافتراضي / VR Lab","مختبر STEM / STEM Lab","مختبر الطب الحيوي / BioMed Lab","مختبر الروبوتات / Robotics Lab","مختبر الطاقة / Energy Lab","مختبر الأحياء / Biology Lab","مختبر الكيمياء / Chemistry Lab","مختبر الفيزياء / Physics Lab","مختبر العلوم العامة / General Science Lab"]
 };
 // the Department list also offers every lab, just before "All Departments"
@@ -123,6 +125,7 @@ L.dept.splice(L.dept.length-1,0,...L.labs.filter(l=>!L.dept.includes(l)));
 // Field: [key, label, type(t/n/d/s/ta/dl), list, required]
 const DEPT=["dept","القسم / Department","s","dept",1], QTY=["qty","الكمية / Qty","n","",1], PRICE=["price","سعر الوحدة (ر.ق) / Unit Price (QAR)","n"], UNIT=["unit","الوحدة / Unit","s","unit",1];
 const SPEC=["spec","المواصفات / Specifications","ta"], BRAND=["brand","البراند المطلوب / Required Brand","t"], URLF=["url","الرابط / المورد المقترح | URL / Suggested Supplier","t"];
+const COST=["cost","التكلفة الإجمالية (ر.ق) / Total Cost (QAR)","n","",1], LDESC=["item","البيان (اختياري) / Description (optional)","t"];
 const TAIL=[["priority","الأولوية / Priority","s","priority",1],["status","الحالة / Status","s","status",1],["by","مقدم الطلب / Requested by","t","",1],["notes","ملاحظات / Notes","ta"],["supplier","المورد / Supplier","t"]];
 const C={
 subs:{title:"عضويات-اشتراكات-اختبارات | Memberships, Subscriptions & Tests",f:[DEPT,["item","اسم المنصة / الاشتراك | Platform / Subscription","t","",1],["desc","الوصف والغرض / Description & Purpose","ta"],["subCat","فئة الاشتراك / Category","s","subCat"],["target","الفئة المستهدفة / الصف | Target Users / Grade","t"],["users","عدد المستخدمين / التراخيص | Users / Licenses","n"],["subReq","نوع الطلب / Request Type","s","subReq"],["period","مدة الاشتراك / Period","s","period"],["start","تاريخ البدء / Start Date","d"],["end","تاريخ الانتهاء / End Date","d"],["cost","التكلفة التقديرية (ر.ق) / Est. Cost (QAR)","n"],["url","الرابط / URL","t"],...TAIL]},
@@ -133,10 +136,24 @@ dept:{title:"احتياجات الأقسام | Department Needs",f:[DEPT,["needT
 labs:{title:"المختبرات | Labs",f:[["lab","المختبر / Lab","s","labs",1],["itemType","نوع البند / Item Type","s","itemType",1],["item","اسم الصنف / Item","t","",1],SPEC,BRAND,URLF,UNIT,QTY,PRICE,...TAIL]},
 research:{title:"البحث العلمي | Scientific Research",f:[["itemType","نوع البند / Item Type","s","itemType",1],["item","اسم الصنف / Item","t","",1],SPEC,["purpose","الغرض من الشراء / Purpose","t"],BRAND,URLF,UNIT,QTY,PRICE,...TAIL]},
 comp:{title:"المسابقات | Competitions",f:[["competition","اسم المسابقة / Competition","t","",1],["club","النادي المرتبط / Related Club","t"],["lab","المختبر المرتبط / Related Lab","s","labs"],["itemType","نوع البند / Item Type","s","itemType",1],["item","اسم الصنف / Item","t","",1],SPEC,["purpose","الغرض من الشراء / Purpose","t"],BRAND,URLF,UNIT,QTY,PRICE,...TAIL]},
-furn:{title:"الأثاث والمستلزمات | Furniture & Supplies",f:[DEPT,["furnType","النوع / Type","s","furnType",1],["item","اسم الصنف / Item","t","",1],SPEC,["location","موقع الاستخدام / Location","t"],BRAND,URLF,UNIT,QTY,PRICE,...TAIL]}
+furn:{title:"الأثاث والمستلزمات | Furniture & Supplies",f:[DEPT,["furnType","النوع / Type","s","furnType",1],["item","اسم الصنف / Item","t","",1],SPEC,["location","موقع الاستخدام / Location","t"],BRAND,URLF,UNIT,QTY,PRICE,...TAIL]},
+// Operating-budget pages (op:1): each line is entered with its total cost, not a unit price.
+office:{op:1,title:"المستلزمات المكتبية والقرطاسية | Office Supplies & Stationery",note:"من الأصناف غير المدرجة في العقود المركزية. | Items not covered by central contracts.",f:[["grade","الصف / Grade","s","grade",1],DEPT,["item","الصنف / Item","t","",1],QTY,COST,...TAIL]},
+print:{op:1,title:"المطبوعات | Printing",note:"أدرج الأصناف ضمن كل فئة مع التكلفة الإجمالية لكل صنف. | List the items under each category with the total cost of each.",f:[["printType","الفئة / Category","s","printType",1],["item","الصنف / Item","t","",1],["qty","الكمية / Qty","n"],COST,...TAIL]},
+hosp:{op:1,title:"الضيافة ولوازم التنظيف | Hospitality & Cleaning",note:"الضيافة: أدرج الأصناف الأساسية مع التكلفة الإجمالية لكل منها. لوازم التنظيف: بند إجمالي بالتكلفة فقط. | Hospitality: list the main items with the total cost of each. Cleaning supplies: one overall line with its cost only.",f:[["hospType","البند / Line","s","hospType",1],["item","الصنف (للضيافة) / Item (hospitality)","t"],COST,...TAIL]},
+labor:{op:1,title:"التكاليف العمالية | Labour Costs",note:"بند إجمالي بالتكلفة للمصاريف العمالية خارج العقود المركزية. | One overall line with the cost of labour expenses outside central contracts.",f:[LDESC,COST,...TAIL]},
+maint:{op:1,title:"صيانة وإصلاح المعدات | Equipment Maintenance & Repair",note:"بند إجمالي بالتكلفة الإجمالية دون تفاصيل. | One overall line with the total cost, no details.",f:[LDESC,COST,...TAIL]},
+health:{op:1,title:"خدمات صحية وتمريض | Health & Nursing Services",note:"بند إجمالي بالتكلفة الإجمالية دون تفاصيل. | One overall line with the total cost, no details.",f:[LDESC,COST,...TAIL]},
+gifts:{op:1,title:"هدايا الطلبة والموظفين | Student & Staff Gifts",note:"ضمن الأنشطة اللامنهجية — بند إجمالي بالتكلفة الإجمالية دون تفاصيل. | Part of extracurricular activities — one overall line with the total cost, no details.",f:[LDESC,COST,...TAIL]}
 };
+// Pages whose amount is a total cost (field "cost") rather than unit price × quantity
+const CK=k=>k==="subs"||!!(C[k]&&C[k].op);
+// Overall lines may leave the description empty: it is filled with the page (or cleaning-supplies) name.
+function lineName(k,r){if(!C[k].op||String(r.item||"").trim())return "";
+ if(k==="hosp"&&r.hospType===L.hospType[0])return T("اكتب صنف الضيافة.","Enter the hospitality item.");
+ r.item=k==="hosp"&&r.hospType?r.hospType:C[k].title.replace(" | "," / ");return "";}
 // Fields kept after "Save & Add" so the next item is faster
-const STICKY=["lab","dept","priority","status","itemType","unit","competition","club"];
+const STICKY=["lab","dept","priority","status","itemType","unit","competition","club","grade","printType","hospType"];
 
 // ===== small helpers =====
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},
@@ -152,8 +169,8 @@ function tr(s){if(s==null)return "";s=String(s);
  return a.length&&e.length?(lang==="ar"?a:e).join(" / "):s;}
 const SN=id=>{const s=SCHOOLS.find(x=>x.id===id);return s?T(s.ar,s.en):"";};
 const fmt=n=>(+n||0).toLocaleString("en-US")+" "+T("ر.ق","QAR");
-const total=(k,r)=>k==="subs"?(+r.cost||0):(+r.qty||0)*(+r.price||0);
-const hasPrice=(k,r)=>k==="subs"?+r.cost>0:+r.price>0;
+const total=(k,r)=>CK(k)?(+r.cost||0):(+r.qty||0)*(+r.price||0);
+const hasPrice=(k,r)=>CK(k)?+r.cost>0:+r.price>0;
 const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 // table cell text: links are shown short (site name only) and open in a new tab; the full link is kept in the data and exports
 const cell=v=>esc(v).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener" title="${u}" dir="ltr" style="white-space:nowrap">🔗 ${u.replace(/^https?:\/\/(www\.)?/,"").split(/[\/?#]/)[0].slice(0,30)}</a>`);
@@ -251,7 +268,8 @@ function header(){const out=REMOTE&&!AUTH,inSchool=!out&&school&&!NODB.includes(
  <button class="hbtn" onclick="setLang()" lang="${lang==="ar"?"en":"ar"}">${lang==="ar"?"English":"العربية"}</button></div>`;}
 function nav(){const n=document.getElementById("nav");if(NODB.includes(view)||!DB||(REMOTE&&!AUTH)){n.innerHTML="";return;}
  const tabs=[["dash","لوحة الملخص | Dashboard"],...Object.entries(C).map(([k,v])=>[k,v.title]),["rfq","طلب عروض أسعار | RFQ"],["data","البيانات | Data"],["statuses","حالات الطلب | Statuses"],["help","التعليمات | Help"]];
- n.innerHTML=tabs.map(([k,t])=>`<button class="${k===view?"on":""}" onclick="go('${k}')">${esc(tr(t))}</button>`).join("");}
+ const firstOp=Object.keys(C).find(k=>C[k].op);
+ n.innerHTML=tabs.map(([k,t])=>`${k===firstOp||k==="rfq"?`<span class="sep" aria-hidden="true"></span>`:""}<button class="${k===view?"on":C[k]&&C[k].op?"op":""}" onclick="go('${k}')" ${C[k]&&C[k].op?`title="${T("المصروفات التشغيلية","Operating expenses")}"`:""}>${esc(tr(t))}</button>`).join("");}
 function render(){const h=document.documentElement;h.lang=lang;h.dir=lang==="ar"?"rtl":"ltr";
  document.title=T("حصر احتياجات المدارس","School Needs Inventory")+(school&&view!=="pick"?" – "+SN(school):"");
  header();nav();const a=document.getElementById("app");dirty=false;
@@ -264,7 +282,7 @@ function render(){const h=document.documentElement;h.lang=lang;h.dir=lang==="ar"
  if(f){f.oninput=()=>{dirty=true;updTot(f);};updTable(view);}}
 
 // ===== currency: prices can be typed in USD and are saved in QAR =====
-const PK=k=>k==="subs"?"cost":"price";
+const PK=k=>CK(k)?"cost":"price";
 function toQAR(k,r,note){const p=PK(k),cur=r._cur||"QAR",rate=RATE[cur];
  if(cur!=="QAR"&&rate&&r[p]!==""&&r[p]!=null&&!isNaN(+r[p])){const v=+r[p];r[p]=String(Math.round(v*rate*100)/100);
   if(note&&C[k].f.some(f=>f[0]==="notes")){const n=`السعر الأصلي / Original price: ${v} ${cur} (1 ${cur} = ${rate} QAR)`;if(!(r.notes||"").includes(n))r.notes=r.notes?r.notes+" — "+n:n;}}
@@ -361,15 +379,16 @@ function input(f,val){const [k,lab,t,o,req]=f,v=esc(val);let h;
  return `<label class="${req?"req":""} ${t==="ta"?"full":""}"><span>${esc(tr(lab))}</span>${h}</label>`;}
 const blank=k=>({status:L.status[0],...(sticky[k]||{}),by:sticky.by||(AUTH?AUTH.user.name:"")});
 function cat(k){const c=C[k],ex=editId&&DB[k].find(x=>x.id===editId),r=ex||blank(k);
- return `<div class="card"><h2>${esc(tr(c.title))}</h2>${ex?`<p class="note">${T("أنت تعدّل بندًا موجودًا.","You are editing an existing item.")}</p>`:""}
- <div class="bar lnk noprint"><input id="lnk" type="url" dir="ltr" placeholder="https://…" aria-label="${T("رابط المنتج","Product link")}" onkeydown="if(event.key==='Enter'){event.preventDefault();fillFromLink()}"><button type="button" class="btn alt" id="lnkb" onclick="fillFromLink()">${T("تعبئة من الرابط","Fill from link")}</button></div>
- <p class="muted" id="lnkmsg">${T("ألصق رابط المنتج لتعبئة الاسم والمواصفات والسعر تلقائيًا، ثم راجعها وأضف الكمية واختر العملة.","Paste a product link to fill in the name, specifications and price automatically, then check them, add the quantity and choose the currency.")}</p>
+ return `<div class="card"><h2>${esc(tr(c.title))}</h2>${c.note?`<p class="muted">${esc(tr(c.note))}</p>`:""}${ex?`<p class="note">${T("أنت تعدّل بندًا موجودًا.","You are editing an existing item.")}</p>`:""}
+ ${c.op?"":`<div class="bar lnk noprint"><input id="lnk" type="url" dir="ltr" placeholder="https://…" aria-label="${T("رابط المنتج","Product link")}" onkeydown="if(event.key==='Enter'){event.preventDefault();fillFromLink()}"><button type="button" class="btn alt" id="lnkb" onclick="fillFromLink()">${T("تعبئة من الرابط","Fill from link")}</button></div>
+ <p class="muted" id="lnkmsg">${T("ألصق رابط المنتج لتعبئة الاسم والمواصفات والسعر تلقائيًا، ثم راجعها وأضف الكمية واختر العملة.","Paste a product link to fill in the name, specifications and price automatically, then check them, add the quantity and choose the currency.")}</p>`}
  <form id="f" onsubmit="save(event,'${k}')">${c.f.filter(f=>f[0]!=="status").map(f=>input(f,r[f[0]])).join("")}
  <div class="full bar"><span>${T("الإجمالي","Total")}: <b id="tot">${fmt(total(k,r))}</b></span><button class="btn" id="sbtn">${ex?T("حفظ التعديل","Save changes"):T("حفظ وإضافة","Save & Add")}</button>${ex?`<button type="button" class="btn alt" onclick="go('${k}')">${T("إلغاء","Cancel")}</button>`:`<span class="muted">${T("يبقى المختبر/القسم ومقدم الطلب والأولوية ونوع البند والوحدة بعد الحفظ. تُحفظ البنود الجديدة بحالة «مسودة»، وتُغيَّر الحالة من القائمة في الجدول.","Lab/department, name, priority, item type and unit stay filled after saving. New items are saved as Draft; change the status from the list in the table.")}</span>`}</div></form></div>
  <div class="card"><div class="bar filters">${filterBar(k)}</div>
  <div class="bar"><b id="sum"></b><button class="btn sm" id="dupb" onclick="toggleDup('${k}')"></button><button class="btn sm alt" onclick="pickExcel()">${T("استيراد من Excel","Import from Excel")}</button><button class="btn sm alt" onclick="csv('${k}')">${T("تصدير CSV","Export CSV")}</button><select id="stsel" class="st" aria-label="${T("تغيير حالة المحدد","Change status of selected")}" onchange="setStatusSel('${k}',this.value)" hidden><option value=""></option>${L.status.map(o=>`<option value="${esc(o)}">${esc(tr(o))}</option>`).join("")}</select><button class="btn sm" id="mvsel" onclick="moveDlg('${k}')" hidden></button><button class="btn sm" id="cpsel" onclick="copyDlg('${k}')" hidden></button><button class="btn sm" id="delsel" style="background:#b00020" onclick="delSel('${k}')" hidden></button></div>
  <div id="dup"></div><div class="wrap" id="tw"></div></div>`;}
 async function save(e,k){e.preventDefault();const f=e.target,r=toQAR(k,Object.fromEntries(new FormData(f)),true);
+ const miss=lineName(k,r);if(miss){toast(miss,true);const it=f.querySelector("[name=item]");if(it)it.focus();return;}
  const ex=editId&&DB[k].find(x=>x.id===editId);
  const rec=ex?{...ex,...r}:{id:newId(),created:today(),status:L.status[0],...r};
  if(!ex){const sim=similarTo(k,rec);
@@ -493,8 +512,8 @@ async function delSel(k){const xs=DB[k].filter(x=>SEL.has(x.id));if(!xs.length)r
 // Fields that place an item (asked in the transfer box), and fields never asked for when filling gaps.
 const PLACE=["lab","dept","competition","club","grade"];
 function mapRec(from,to,x){const r={...x},has=n=>C[to].f.some(f=>f[0]===n);
- if(from==="subs"&&to!=="subs"&&!r.price&&r.cost){r.price=r.cost;if(!r.qty)r.qty="1";}
- if(to==="subs"&&!r.cost&&r.price)r.cost=String(Math.round((+r.price||0)*(+r.qty||1)*100)/100);
+ if(CK(from)&&!CK(to)&&!r.price&&r.cost){const q=+r.qty||+r.users||1;r.price=String(Math.round((+r.cost||0)/q*100)/100);if(!r.qty)r.qty=String(q);}
+ if(CK(to)&&!CK(from)&&!r.cost&&r.price)r.cost=String(Math.round((+r.price||0)*(+r.qty||1)*100)/100);
  if(has("qty")&&!r.qty&&r.users)r.qty=r.users;
  if(has("users")&&!r.users&&r.qty)r.users=r.qty;
  return r;}
@@ -703,7 +722,8 @@ async function exportXlsx(empty){try{await loadXLSX();const wb=XLSX.utils.book_n
 function labGo(i){F("labs").g=L.labs[i];go("labs");}
 function dash(){let T0=0,N=0,NP=0,PEND=0;
  const rows=Object.entries(C).map(([k,c])=>{const r=DB[k],t=r.reduce((s,x)=>s+total(k,x),0),np=r.filter(x=>!hasPrice(k,x)).length,p=r.filter(x=>x.status===L.status[1]).length;T0+=t;N+=r.length;NP+=np;PEND+=p;
-  return `<tr><td><a href="#" onclick="go('${k}');return false">${esc(tr(c.title))}</a></td><td>${r.length}</td><td>${fmt(t)}</td><td>${np}</td><td>${p}</td></tr>`;}).join("");
+  const head=c.op&&k===Object.keys(C).find(x=>C[x].op)?`<tr><th colspan="5" style="text-align:start;background:#f3ead7">${T("المصروفات التشغيلية","Operating expenses")}</th></tr>`:"";
+  return `${head}<tr><td><a href="#" onclick="go('${k}');return false">${esc(tr(c.title))}</a></td><td>${r.length}</td><td>${fmt(t)}</td><td>${np}</td><td>${p}</td></tr>`;}).join("");
  const exp=DB.subs.filter(x=>{const d=days(x.end);return d!==""&&d>=0&&d<=60;}).length;
  const labRows=L.labs.map(l=>{const r=DB.labs.filter(x=>x.lab===l),sum=t=>r.filter(x=>!t||x.itemType===t).reduce((s,x)=>s+total("labs",x),0);
   return `<tr><td><a href="#" onclick="labGo(${L.labs.indexOf(l)});return false">${esc(tr(l))}</a></td><td>${r.length}</td><td>${fmt(sum(L.itemType[0]))}</td><td>${fmt(sum(L.itemType[1]))}</td><td>${fmt(sum())}</td></tr>`;}).join("");
@@ -778,6 +798,7 @@ function help(){return `<div class="card"><h2>${T("التعليمات","Instruct
  <li>${T("لكل موظف حساب خاص (اسم مستخدم وكلمة مرور). أنشئ حسابك من «ليس لديك حساب؟ أنشئ حسابًا» في صفحة الدخول، وتستطيع الدخول بعد موافقة المسؤول من صفحة «المستخدمون». لتغيير كلمة المرور اضغط على اسمك أعلى الصفحة، وعند الانتهاء اضغط «تسجيل الخروج» خاصة على الأجهزة المشتركة.","Each person has their own account (username and password). Create yours with “No account yet? Create one” on the sign-in page; you can sign in once an admin approves it on the Users page. To change your password, click your name at the top; when you finish, press “Sign out”, especially on shared computers.")}</li>
  <li>${T("اختر مدرستك أولًا. يمكنك تغييرها من زر «تغيير المدرسة» أعلى الصفحة.","Choose your school first. You can change it with the “Change school” button at the top.")}</li>
  <li>${T("اختر الصفحة المناسبة من الشريط العلوي، وعبّئ الحقول (المعلّمة بـ * إلزامية). يُحسب الإجمالي تلقائيًا.","Pick the right page from the top bar and fill in the fields (* = required). The total is calculated automatically.")}</li>
+ <li>${T("صفحات المصروفات التشغيلية (بلون مختلف في الشريط العلوي) تُدخل فيها التكلفة الإجمالية لكل بند مباشرة: المستلزمات المكتبية والقرطاسية (الصف والقسم والصنف والكمية والتكلفة الإجمالية)، والمطبوعات (اختر الفئة ثم أدرج الأصناف)، والضيافة ولوازم التنظيف (أصناف الضيافة كلٌّ بتكلفته، ولوازم التنظيف بند إجمالي)، أما التكاليف العمالية وصيانة المعدات والخدمات الصحية وهدايا الطلبة والموظفين فبند إجمالي بالتكلفة فقط.","Operating-expense pages (a different colour in the top bar) take the total cost of each line directly: Office Supplies & Stationery (grade, department, item, quantity and total cost), Printing (choose the category, then list the items), Hospitality & Cleaning (each hospitality item with its cost; cleaning supplies as one overall line), and Labour Costs, Equipment Maintenance, Health & Nursing Services and Student & Staff Gifts as one overall line with its cost only.")}</li>
  <li>${T("للتعبئة السريعة: ألصق رابط المنتج في خانة «تعبئة من الرابط» أعلى النموذج، فيُملأ الاسم والمواصفات والسعر تلقائيًا إن أمكن. راجع البيانات دائمًا وأضف الكمية والخيار المطلوب. بعض المواقع تمنع القراءة الآلية.","Quick fill: paste a product link in “Fill from link” above the form and the name, specifications and price are filled in when possible. Always check them and add the quantity and the option you need. Some sites block automatic reading.")}</li>
  <li>${T(`يمكن إدخال السعر بعملات أخرى: اختر العملة من القائمة بجانب خانة السعر (الريال والدولار في أعلاها)، فيُحوَّل السعر تلقائيًا إلى الريال القطري ويُحفظ بالريال، ويُسجَّل السعر الأصلي في الملاحظات. الدولار ثابت (1 دولار = ${USD_RATE} ر.ق)، وأسعار العملات الأخرى تُحدَّث يوميًا.`,`Prices can be entered in other currencies: pick the currency in the list next to the price box (QAR and USD are at the top). The price is converted to Qatari riyals automatically and saved in QAR, and the original price is noted in Notes. USD is fixed (1 USD = ${USD_RATE} QAR); the other rates are updated daily.`)}</li>
  <li>${T("بعد «حفظ وإضافة» يبقى المختبر/القسم ومقدم الطلب والأولوية ونوع البند والوحدة، فتكتب البند التالي مباشرة.","After “Save & Add”, the lab/department, name, priority, item type and unit stay filled, so you can type the next item straight away.")}</li>
