@@ -217,19 +217,23 @@ const ERR={AUTH:["انتهت الجلسة، سجّل الدخول مرة أخر�
  PENDING:["حسابك بانتظار موافقة المسؤول. ستتمكن من الدخول بعد الموافقة.","Your account is waiting for an admin's approval. You can sign in once it is approved."],
  USERNAME_TAKEN:["اسم المستخدم مستخدم من قبل. اختر اسمًا آخر.","That username is already taken. Choose another one."],
  NAME_REQUIRED:["اكتب اسمك الكامل","Enter your full name"],TOO_MANY:["طلبات تسجيل كثيرة. حاول لاحقًا.","Too many sign-up requests. Please try again later."],ADMIN_ONLY:["هذه الصفحة للمسؤولين فقط","Admins only"],ALREADY_SET_UP:["تم إنشاء حساب المسؤول مسبقًا. سجّل الدخول.","The admin account already exists. Please sign in."],
- FROZEN:["التعديل على المنصة متوقف مؤقتًا من قبل المسؤول. لم يتم حفظ أي تغيير.","Editing is paused by an admin. Nothing was changed."]};
+ FROZEN:["التعديل على المنصة متوقف مؤقتًا من قبل المسؤول. لم يتم حفظ أي تغيير.","Editing is paused by an admin. Nothing was changed."],
+ USER_PAUSED:["أوقف المسؤول التعديل لحسابك مؤقتًا. لم يتم حفظ أي تغيير.","An admin has paused editing for your account. Nothing was changed."]};
 async function api(p){const r=await fetch(API_URL,{method:"POST",body:JSON.stringify({...p,token:AUTH?AUTH.token:""})});
  if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();
  if(j.user&&AUTH){AUTH.user=j.user;ls.set("qstss_auth",JSON.stringify(AUTH));}
  if(!j.ok){const e=new Error(ERR[j.error]?T(...ERR[j.error]):(j.error||"Server error"));e.code=j.error;if(j.error==="AUTH")signedOut();
-  if(j.error==="FROZEN"&&AUTH&&!AUTH.user.frozen){AUTH.user.frozen={};ls.set("qstss_auth",JSON.stringify(AUTH));setTimeout(render);}throw e;}
+  if(j.error==="FROZEN"&&AUTH&&!AUTH.user.frozen){AUTH.user.frozen={};ls.set("qstss_auth",JSON.stringify(AUTH));setTimeout(render);}
+  if(j.error==="USER_PAUSED"&&AUTH&&!AUTH.user.paused){AUTH.user.paused=true;ls.set("qstss_auth",JSON.stringify(AUTH));setTimeout(render);}throw e;}
  return j;}
 function signedOut(){AUTH=null;ls.del("qstss_auth");USERS=null;setTimeout(render);}
 const isAdmin=()=>!!(AUTH&&AUTH.user.role==="admin");
 // ===== editing paused by an admin (enforced by the server; the page only hides the controls) =====
 const frozen=()=>!!(REMOTE&&AUTH&&AUTH.user.frozen);
-const readOnly=()=>frozen()&&!isAdmin();
-function frozenBar(){if(!frozen())return "";const f=AUTH.user.frozen||{},note=f.note?`<br><b>${esc(f.note)}</b>`:"",when=f.at?` (${esc(String(f.at).slice(0,10))}${f.by?" – "+esc(f.by):""})`:"";
+const mePaused=()=>!!(REMOTE&&AUTH&&AUTH.user.paused&&!isAdmin());
+const readOnly=()=>(frozen()&&!isAdmin())||mePaused();
+function frozenBar(){if(!frozen()&&mePaused())return `<div class="note frz">⏸ ${T("أوقف المسؤول التعديل لحسابك مؤقتًا. يمكنك الاطلاع على البنود وتصديرها فقط.","An admin has paused editing for your account. You can view and export items only.")}</div>`;
+ if(!frozen())return "";const f=AUTH.user.frozen||{},note=f.note?`<br><b>${esc(f.note)}</b>`:"",when=f.at?` (${esc(String(f.at).slice(0,10))}${f.by?" – "+esc(f.by):""})`:"";
  return `<div class="note frz">⏸ ${isAdmin()?T("التعديل متوقف مؤقتًا للمستخدمين. أنت مسؤول، لذلك يمكنك التعديل.","Editing is paused for users. You're an admin, so you can still edit.")+` <a href="#" onclick="go('users');return false">${T("استئناف التعديل","Resume editing")}</a>`
   :T("التعديل على المنصة متوقف مؤقتًا من قبل المسؤول. يمكنك الاطلاع على البنود وتصديرها فقط.","Editing is paused by an admin. You can view and export items only.")}${when}${note}</div>`;}
 async function setFreeze(on){const note=on?(document.getElementById("fznote")||{}).value||"":"";
@@ -296,8 +300,8 @@ function render(){const h=document.documentElement;h.lang=lang;h.dir=lang==="ar"
  header();nav();const a=document.getElementById("app");dirty=false;document.body.classList.toggle("ro",readOnly());
  if(REMOTE&&!AUTH){a.innerHTML=loginView();const u=document.querySelector("#lf [name=name],#lf [name=username]");if(u)u.focus();return;}
  if(view==="account"){a.innerHTML=account();return;}
- if(view==="users"){a.innerHTML=usersView();return;}
- if(frozen()&&view!=="pick"){a.innerHTML=frozenBar()+renderView();}else a.innerHTML=renderView();
+ if(view==="users"){a.innerHTML=usersView();updUSel();return;}
+ if((frozen()||mePaused())&&view!=="pick"){a.innerHTML=frozenBar()+renderView();}else a.innerHTML=renderView();
  const f=document.getElementById("f");
  if(f){f.oninput=()=>{dirty=true;updTot(f);};updTable(view);}}
 function renderView(){
@@ -379,10 +383,26 @@ function usersView(){if(!isAdmin())return `<div class="card">${T("هذه الص�
  ${pwIn("password",ed?T("كلمة مرور جديدة (اتركها فارغة للإبقاء)","New password (leave empty to keep)"):T("كلمة المرور (8 أحرف على الأقل)","Password (at least 8 characters)"),"new-password",!ed)}
  <div class="full bar"><button class="btn" id="ubtn">${ed?T("حفظ التعديل","Save changes"):T("إضافة المستخدم","Add user")}</button>${ed?`<button type="button" class="btn alt" onclick="editUser=null;render()">${T("إلغاء","Cancel")}</button>`:""}
  <span class="muted">${T("أعطِ كل موظف اسم المستخدم وكلمة المرور، ويمكنه تغييرها بعد الدخول.","Give each person their username and password; they can change the password after signing in.")}</span></div></form></div>
- <div class="card"><h3>${T("المستخدمون","Users")} (${USERS.length})</h3><div class="wrap"><table><thead><tr><th>${T("اسم المستخدم","Username")}</th><th>${T("الاسم","Name")}</th><th>${T("الصلاحية","Role")}</th><th>${T("الحالة","Status")}</th><th></th></tr></thead><tbody>
- ${USERS.map(u=>`<tr><td dir="ltr">${esc(u.username)}</td><td>${esc(u.name)}</td><td>${u.role==="admin"?T("مسؤول","Admin"):T("موظف","Staff")}</td><td>${u.active==="no"?`<span class="tag red">${T("موقوف","Disabled")}</span>`:u.active==="pending"?`<span class="tag">${T("بانتظار الموافقة","Awaiting approval")}</span>`:T("نشط","Active")}</td>
+ <div class="card"><h3>${T("المستخدمون","Users")} (${USERS.length})</h3>
+ <div class="bar" id="ubar"><span class="muted">${T("حدّد مستخدمين لإيقاف التعديل لهم أو استئنافه (يبقى بإمكانهم الدخول والاطلاع والتصدير). لا يمكن إيقاف المسؤولين.","Tick users to pause or resume their editing (they can still sign in, view and export). Admins can't be paused.")}</span>
+ <button class="btn sm red" id="upause" onclick="pauseSel(true)" hidden></button><button class="btn sm" id="uresume" onclick="pauseSel(false)" hidden></button></div>
+ <div class="wrap"><table id="ut"><thead><tr><th><input type="checkbox" id="uselall" title="${T("تحديد الكل","Select all")}" aria-label="${T("تحديد كل الموظفين","Select all staff")}" onchange="uSelAll(this.checked)"></th><th>${T("اسم المستخدم","Username")}</th><th>${T("الاسم","Name")}</th><th>${T("الصلاحية","Role")}</th><th>${T("الحالة","Status")}</th><th></th></tr></thead><tbody>
+ ${USERS.map(u=>`<tr><td>${u.role==="admin"?"":`<input type="checkbox" class="usel" aria-label="${T("تحديد","Select")} ${esc(u.username)}" ${USEL.has(u.username)?"checked":""} onchange="uSel('${jsq(u.username)}',this.checked)">`}</td><td dir="ltr">${esc(u.username)}</td><td>${esc(u.name)}</td><td>${u.role==="admin"?T("مسؤول","Admin"):T("موظف","Staff")}</td><td>${u.active==="no"?`<span class="tag red">${T("موقوف","Disabled")}</span>`:u.active==="pending"?`<span class="tag">${T("بانتظار الموافقة","Awaiting approval")}</span>`:T("نشط","Active")}${u.paused&&u.role!=="admin"?` <span class="tag red">⏸ ${T("التعديل موقوف","Editing paused")}</span>`:""}</td>
  <td style="white-space:nowrap"><button class="btn sm" onclick="editUser='${jsq(u.username)}';render();scrollTo(0,0)">${T("تعديل","Edit")}</button>${u.username===AUTH.user.username?"":` <button class="btn sm alt" onclick="delUser('${jsq(u.username)}')">${T("حذف","Delete")}</button>`}</td></tr>`).join("")}
  </tbody></table></div></div>`;}
+// ===== pick several users and pause / resume their editing =====
+let USEL=new Set();
+function uSel(u,on){on?USEL.add(u):USEL.delete(u);updUSel();}
+function uSelAll(on){USEL=new Set(on?USERS.filter(u=>u.role!=="admin").map(u=>u.username):[]);document.querySelectorAll("#ut input.usel").forEach(c=>c.checked=on);updUSel();}
+function updUSel(){if(!USERS)return;[...USEL].forEach(u=>USERS.some(x=>x.username===u&&x.role!=="admin")||USEL.delete(u));
+ const p=document.getElementById("upause"),r=document.getElementById("uresume"),a=document.getElementById("uselall"),n=USERS.filter(u=>u.role!=="admin").length;
+ if(p){p.hidden=!USEL.size;p.textContent=`⏸ ${T("إيقاف التعديل للمحددين","Pause editing for selected")} (${USEL.size})`;}
+ if(r){r.hidden=!USEL.size;r.textContent=`▶ ${T("استئناف التعديل للمحددين","Resume editing for selected")} (${USEL.size})`;}
+ if(a)a.checked=n>0&&USEL.size===n;}
+async function pauseSel(on){const us=USERS.filter(u=>USEL.has(u.username));if(!us.length)return;
+ if(!await ask((on?T(`إيقاف التعديل لـ ${us.length} مستخدم؟ يبقى بإمكانهم الدخول والاطلاع والتصدير.`,`Pause editing for ${us.length} user(s)? They can still sign in, view and export.`):T(`استئناف التعديل لـ ${us.length} مستخدم؟`,`Resume editing for ${us.length} user(s)?`))+"\n"+us.slice(0,10).map(u=>"• "+u.name+" ("+u.username+")").join("\n")+(us.length>10?"\n… +"+(us.length-10):"")))return;
+ try{USERS=(await api({action:"user_pause",usernames:us.map(u=>u.username),on})).users;USEL.clear();toast(on?T(`تم إيقاف التعديل لـ ${us.length} مستخدم ⏸`,`Editing paused for ${us.length} user(s) ⏸`):T(`تم استئناف التعديل لـ ${us.length} مستخدم ✓`,`Editing resumed for ${us.length} user(s) ✓`));render();}
+ catch(err){toast(err.message,true);}}
 async function saveUser(e){e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),b=document.getElementById("ubtn");b.disabled=true;
  try{USERS=(await api({action:"user_save",user:f})).users;toast(editUser?T("تم حفظ التعديل ✓","Changes saved ✓"):T("تمت إضافة المستخدم ✓","User added ✓"));editUser=null;render();}
  catch(err){b.disabled=false;toast(err.message,true);}}
@@ -820,6 +840,7 @@ function statuses(){const n=s=>Object.keys(C).reduce((a,k)=>a+DB[k].filter(x=>x.
 function help(){return `<div class="card"><h2>${T("التعليمات","Instructions")}</h2><ol>
  <li>${T("لكل موظف حساب خاص (اسم مستخدم وكلمة مرور). أنشئ حسابك من «ليس لديك حساب؟ أنشئ حسابًا» في صفحة الدخول، وتستطيع الدخول بعد موافقة المسؤول من صفحة «المستخدمون». لتغيير كلمة المرور اضغط على اسمك أعلى الصفحة، وعند الانتهاء اضغط «تسجيل الخروج» خاصة على الأجهزة المشتركة.","Each person has their own account (username and password). Create yours with “No account yet? Create one” on the sign-in page; you can sign in once an admin approves it on the Users page. To change your password, click your name at the top; when you finish, press “Sign out”, especially on shared computers.")}</li>
  <li>${T("يمكن للمسؤول إيقاف التعديل مؤقتًا من صفحة «المستخدمون» (مثلًا عند انتهاء فترة الإدخال). أثناء الإيقاف تظهر رسالة أعلى الصفحات، ويمكن للمستخدمين الاطلاع على البنود وتصديرها فقط، بينما يبقى المسؤولون قادرين على التعديل.","An admin can pause editing from the Users page (for example when the entry period ends). While paused, a message shows at the top of the pages and users can only view and export items; admins can still edit.")}</li>
+ <li>${T("ويمكن للمسؤول أيضًا إيقاف التعديل لمستخدمين محددين فقط: حدّدهم في جدول «المستخدمون» ثم اضغط «إيقاف التعديل للمحددين»، ولإعادته اضغط «استئناف التعديل للمحددين».","An admin can also pause editing for chosen users only: tick them in the Users table and press “Pause editing for selected”; press “Resume editing for selected” to undo it.")}</li>
  <li>${T("اختر مدرستك أولًا. يمكنك تغييرها من زر «تغيير المدرسة» أعلى الصفحة.","Choose your school first. You can change it with the “Change school” button at the top.")}</li>
  <li>${T("اختر الصفحة المناسبة من الشريط العلوي، وعبّئ الحقول (المعلّمة بـ * إلزامية). يُحسب الإجمالي تلقائيًا.","Pick the right page from the top bar and fill in the fields (* = required). The total is calculated automatically.")}</li>
  <li>${T("صفحات المصروفات التشغيلية (بلون مختلف في الشريط العلوي) تُدخل فيها التكلفة الإجمالية لكل بند مباشرة: المستلزمات المكتبية والقرطاسية (الصف والقسم والصنف والكمية والتكلفة الإجمالية)، والمطبوعات (اختر الفئة ثم أدرج الأصناف)، والضيافة ولوازم التنظيف (أصناف الضيافة كلٌّ بتكلفته، ولوازم التنظيف بند إجمالي)، أما التكاليف العمالية وصيانة المعدات والخدمات الصحية وهدايا الطلبة والموظفين فبند إجمالي بالتكلفة فقط.","Operating-expense pages (a different colour in the top bar) take the total cost of each line directly: Office Supplies & Stationery (grade, department, item, quantity and total cost), Printing (choose the category, then list the items), Hospitality & Cleaning (each hospitality item with its cost; cleaning supplies as one overall line), and Labour Costs, Equipment Maintenance, Health & Nursing Services and Student & Staff Gifts as one overall line with its cost only.")}</li>
