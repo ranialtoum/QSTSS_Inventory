@@ -218,16 +218,33 @@ const ERR={AUTH:["انتهت الجلسة، سجّل الدخول مرة أخر�
  USERNAME_TAKEN:["اسم المستخدم مستخدم من قبل. اختر اسمًا آخر.","That username is already taken. Choose another one."],
  NAME_REQUIRED:["اكتب اسمك الكامل","Enter your full name"],TOO_MANY:["طلبات تسجيل كثيرة. حاول لاحقًا.","Too many sign-up requests. Please try again later."],ADMIN_ONLY:["هذه الصفحة للمسؤولين فقط","Admins only"],ALREADY_SET_UP:["تم إنشاء حساب المسؤول مسبقًا. سجّل الدخول.","The admin account already exists. Please sign in."],
  FROZEN:["التعديل على المنصة متوقف مؤقتًا من قبل المسؤول. لم يتم حفظ أي تغيير.","Editing is paused by an admin. Nothing was changed."],
- USER_PAUSED:["أوقف المسؤول التعديل لحسابك مؤقتًا. لم يتم حفظ أي تغيير.","An admin has paused editing for your account. Nothing was changed."]};
+ USER_PAUSED:["أوقف المسؤول التعديل لحسابك مؤقتًا. لم يتم حفظ أي تغيير.","An admin has paused editing for your account. Nothing was changed."],
+ SCHOOL_DENIED:["ليس لديك صلاحية على هذه المدرسة. اطلب من المسؤول إضافتها لحسابك.","You don't have access to this school. Ask an admin to add it to your account."],
+ SCHOOL_REQUIRED:["اختر المدرسة","Choose the school"]};
 async function api(p){const r=await fetch(API_URL,{method:"POST",body:JSON.stringify({...p,token:AUTH?AUTH.token:""})});
  if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();
  if(j.user&&AUTH){AUTH.user=j.user;ls.set("qstss_auth",JSON.stringify(AUTH));}
  if(!j.ok){const e=new Error(ERR[j.error]?T(...ERR[j.error]):(j.error||"Server error"));e.code=j.error;if(j.error==="AUTH")signedOut();
   if(j.error==="FROZEN"&&AUTH&&!AUTH.user.frozen){AUTH.user.frozen={};ls.set("qstss_auth",JSON.stringify(AUTH));setTimeout(render);}
-  if(j.error==="USER_PAUSED"&&AUTH&&!AUTH.user.paused){AUTH.user.paused=true;ls.set("qstss_auth",JSON.stringify(AUTH));setTimeout(render);}throw e;}
+  if(j.error==="USER_PAUSED"&&AUTH&&!AUTH.user.paused){AUTH.user.paused=true;ls.set("qstss_auth",JSON.stringify(AUTH));setTimeout(render);}
+  if(j.error==="SCHOOL_DENIED"&&p.school&&p.school===school){school=null;ls.del("qstss_school");DB=null;view="pick";setTimeout(render);}throw e;}
  return j;}
 function signedOut(){AUTH=null;ls.del("qstss_auth");USERS=null;setTimeout(render);}
 const isAdmin=()=>!!(AUTH&&AUTH.user.role==="admin");
+// ===== school access: admins and accounts not assigned yet see every school (the server enforces it) =====
+const mySchools=()=>{if(!REMOTE||!AUTH||isAdmin())return "all";const s=AUTH.user.schools;return Array.isArray(s)?s:"all";};
+const canSchool=id=>{const s=mySchools();return s==="all"||s.includes(id);};
+const allowedSchools=()=>SCHOOLS.filter(s=>canSchool(s.id));
+const SS=id=>{const n=SN(id);return n?n.split(/\s[–-]\s/).pop():id;};   // short school name, e.g. "Dafna"
+const scParse=v=>{v=String(v||"").trim();return !v?"":v==="all"?"all":v.split(",");};
+function scText(u){if(u.role==="admin")return T("كل المدارس (مسؤول)","All schools (admin)");const v=scParse(u.schools);
+ return v===""?`<span class="tag">${T("لم تُحدَّد بعد – يرى كل المدارس","Not assigned yet – sees all schools")}</span>`:v==="all"?T("كل المدارس","All schools"):v.map(id=>esc(SS(id))).join("، ");}
+function schoolChecks(sel,legend){const all=sel==="all";
+ return `<fieldset class="full scf" style="border:1px solid #ccc;border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 18px"><legend>${legend||T("المدارس المسموح بها","Allowed schools")}</legend>
+ <label style="display:flex;flex-direction:row;gap:6px;align-items:center;flex-basis:100%"><input type="checkbox" name="sc" value="all" ${all?"checked":""} onchange="scAll(this)" style="width:auto"><b>${T("كل المدارس","All schools")}</b></label>
+ ${SCHOOLS.map(s=>`<label style="display:flex;flex-direction:row;gap:6px;align-items:center"><input type="checkbox" name="sc" value="${s.id}" ${all||(Array.isArray(sel)&&sel.includes(s.id))?"checked":""} ${all?"disabled":""} style="width:auto">${esc(SS(s.id))}</label>`).join("")}</fieldset>`;}
+function scAll(cb){cb.closest("fieldset").querySelectorAll('input[name=sc]:not([value=all])').forEach(c=>{c.disabled=cb.checked;c.checked=cb.checked;});}
+function readSchools(root){const v=[...root.querySelectorAll('input[name=sc]:checked')].map(c=>c.value);return v.includes("all")?"all":v;}
 // ===== editing paused by an admin (enforced by the server; the page only hides the controls) =====
 const frozen=()=>!!(REMOTE&&AUTH&&AUTH.user.frozen);
 const mePaused=()=>!!(REMOTE&&AUTH&&AUTH.user.paused&&!isAdmin());
@@ -288,7 +305,7 @@ function header(){const out=REMOTE&&!AUTH,inSchool=!out&&school&&!NODB.includes(
   :loadErr?`<span class="chip bad">${T("غير متصل","Not connected")}</span>`:`<span class="chip">● ${T("متصل بالجدول المشترك","Shared sheet")}</span>`;
  document.getElementById("hdr").innerHTML=`<div><h1>${T("ملف حصر احتياجات المدارس","School Needs Inventory")}</h1>
  <p>${out?T("سجّل الدخول للمتابعة","Sign in to continue"):inSchool?esc(SN(school)):T("اختر المدرسة للبدء","Choose a school to start")} — ${T("العام الدراسي","Academic Year")} ${YEAR}</p></div>
- <div class="hbtns">${inSchool?st:""}${inSchool&&REMOTE?`<button class="hbtn" onclick="refresh()">${T("تحديث","Refresh")}</button>`:""}${!out&&school&&view!=="pick"?`<button class="hbtn" onclick="changeSchool()">${T("تغيير المدرسة","Change school")}</button>`:""}
+ <div class="hbtns">${inSchool?st:""}${inSchool&&REMOTE?`<button class="hbtn" onclick="refresh()">${T("تحديث","Refresh")}</button>`:""}${!out&&school&&view!=="pick"&&allowedSchools().length>1?`<button class="hbtn" onclick="changeSchool()">${T("تغيير المدرسة","Change school")}</button>`:""}
  ${REMOTE&&AUTH?`<button class="hbtn" onclick="go('account')" title="${T("تغيير كلمة المرور","Change password")}">👤 ${esc(AUTH.user.name)}</button>${isAdmin()?`<button class="hbtn" onclick="go('users')">${T("المستخدمون","Users")}${AUTH.user.pending?` <span class="chip bad" title="${T("بانتظار الموافقة","Waiting for approval")}">${AUTH.user.pending}</span>`:""}</button>`:""}<button class="hbtn" onclick="logout()">${T("تسجيل الخروج","Sign out")}</button>`:""}
  <button class="hbtn" onclick="setLang()" lang="${lang==="ar"?"en":"ar"}">${lang==="ar"?"English":"العربية"}</button></div>`;}
 function nav(){const n=document.getElementById("nav");if(NODB.includes(view)||!DB||(REMOTE&&!AUTH)){n.innerHTML="";return;}
@@ -296,6 +313,8 @@ function nav(){const n=document.getElementById("nav");if(NODB.includes(view)||!D
  const firstOp=Object.keys(C).find(k=>C[k].op);
  n.innerHTML=tabs.map(([k,t])=>`${k===firstOp||k==="rfq"?`<span class="sep" aria-hidden="true"></span>`:""}<button class="${k===view?"on":C[k]&&C[k].op?"op":""}" onclick="go('${k}')" ${C[k]&&C[k].op?`title="${T("المصروفات التشغيلية","Operating expenses")}"`:""}>${esc(tr(t))}</button>`).join("");}
 function render(){const h=document.documentElement;h.lang=lang;h.dir=lang==="ar"?"rtl":"ltr";
+ if(REMOTE&&AUTH){if(school&&!canSchool(school)){school=null;ls.del("qstss_school");DB=null;if(!NODB.includes(view))view="pick";}
+  const al=allowedSchools();if(view==="pick"&&al.length===1){pickSchool(al[0].id);return;}}
  document.title=T("حصر احتياجات المدارس","School Needs Inventory")+(school&&view!=="pick"?" – "+SN(school):"");
  header();nav();const a=document.getElementById("app");dirty=false;document.body.classList.toggle("ro",readOnly());
  if(REMOTE&&!AUTH){a.innerHTML=loginView();const u=document.querySelector("#lf [name=name],#lf [name=username]");if(u)u.focus();return;}
@@ -321,8 +340,9 @@ const curSel=()=>`<select name="_cur" aria-label="${T("العملة","Currency")
 
 function pick(){const cnt=id=>{const d=REMOTE?(()=>{try{return normData(JSON.parse(ls.get("qstss_cache:"+id)||"{}"))}catch(e){return normData()}})():loadLocal(id);return Object.keys(C).reduce((s,k)=>s+d[k].length,0);};
  return `<div class="card"><h2>${T("اختر المدرسة","Choose your school")}</h2>
- <p>${T("لكل مدرسة بياناتها الخاصة. يمكنك تغيير المدرسة لاحقًا من أعلى الصفحة.","Each school has its own data. You can switch schools later from the top of the page.")}</p>
- <div class="schools">${SCHOOLS.map(s=>{const n=cnt(s.id);return `<button class="school" onclick="pickSchool('${s.id}')"><b>${esc(T(s.ar,s.en))}</b>${REMOTE?(n?`${n} ${T("بند","items")}`:""):`${n} ${T("بند محفوظ في هذا المتصفح","items saved in this browser")}`}</button>`}).join("")}</div></div>`;}
+ <p>${T("لكل مدرسة بياناتها الخاصة. يمكنك تغيير المدرسة لاحقًا من أعلى الصفحة.","Each school has its own data. You can switch schools later from the top of the page.")}${mySchools()!=="all"?" "+T("تظهر هنا المدارس المسموح بها لحسابك فقط.","Only the schools allowed for your account are shown."):""}</p>
+ ${allowedSchools().length?"":`<p class="warn">${T("لا توجد مدرسة مسموح بها لحسابك. اطلب من المسؤول تحديد مدرستك.","No school is allowed for your account. Ask an admin to set your school.")}</p>`}
+ <div class="schools">${allowedSchools().map(s=>{const n=cnt(s.id);return `<button class="school" onclick="pickSchool('${s.id}')"><b>${esc(T(s.ar,s.en))}</b>${REMOTE?(n?`${n} ${T("بند","items")}`:""):`${n} ${T("بند محفوظ في هذا المتصفح","items saved in this browser")}`}</button>`}).join("")}</div></div>`;}
 
 // ===== sign in / first admin / change password / users =====
 let SETUP=false,REG=false,USERS=null,editUser=null;
@@ -331,9 +351,10 @@ function setReg(on){REG=on;render();}
 function loginView(){const nu=SETUP||REG;
  return `<div class="card" style="max-width:440px;margin:24px auto"><h2>${SETUP?T("إنشاء حساب المسؤول الأول","Create the first admin account"):REG?T("إنشاء حساب","Create an account"):T("تسجيل الدخول","Sign in")}</h2>
  ${SETUP?`<p class="note">${T("لا توجد حسابات بعد. أنشئ حسابك كمسؤول، ثم وافق على حسابات الموظفين من صفحة «المستخدمون».","No accounts exist yet. Create your admin account, then approve staff accounts on the Users page.")}</p>`
-  :REG?`<p class="note">${T("بعد إرسال الطلب يراجعه المسؤول، وتستطيع الدخول بعد الموافقة.","After you send the request an admin reviews it; you can sign in once it is approved.")}</p>`:""}
+  :REG?`<p class="note">${T("اختر مدرستك. بعد إرسال الطلب يراجعه المسؤول، وتستطيع الدخول بعد الموافقة وسترى بيانات مدرستك فقط.","Choose your school. After you send the request an admin reviews it; once approved you can sign in and you'll see your school's data only.")}</p>`:""}
  <form id="lf" onsubmit="doLogin(event)" style="grid-template-columns:1fr">
  ${nu?`<label class="req"><span>${T("الاسم الكامل","Full name")}</span><input name="name" required minlength="2" maxlength="80" autocomplete="name"></label>`:""}
+ ${REG&&!SETUP?`<label class="req"><span>${T("المدرسة","School")}</span><select name="school" required><option value=""></option>${SCHOOLS.map(s=>`<option value="${s.id}">${esc(T(s.ar,s.en))}</option>`).join("")}</select></label>`:""}
  <label class="req"><span>${T("اسم المستخدم","Username")}${nu?` <small class="muted">(${T("حروف إنجليزية أو أرقام أو . _ -","English letters, numbers, . _ -")})</small>`:""}</span><input name="username" required maxlength="40" ${nu?'minlength="3" pattern="[A-Za-z0-9._\\-]{3,40}"':""} autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr"></label>
  ${nu?pwIn("password",T("كلمة المرور (8 أحرف على الأقل)","Password (at least 8 characters)"),"new-password",1)+pwIn("password2",T("تأكيد كلمة المرور","Confirm password"),"new-password",1)
   :`<label class="req"><span>${T("كلمة المرور","Password")}</span><input name="password" type="password" required autocomplete="current-password" dir="ltr"></label>`}
@@ -343,13 +364,13 @@ function loginView(){const nu=SETUP||REG;
 async function doLogin(e){e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),b=document.getElementById("lbtn");
  if((SETUP||REG)&&f.password!==f.password2){toast(T("كلمتا المرور غير متطابقتين","The passwords don't match"),true);return;}
  b.disabled=true;
- if(REG&&!SETUP){try{await api({action:"register",username:f.username,password:f.password,name:f.name});REG=false;render();
+ if(REG&&!SETUP){try{await api({action:"register",username:f.username,password:f.password,name:f.name,school:f.school});REG=false;render();
    const u=document.querySelector("#lf [name=username]");if(u)u.value=f.username.trim().toLowerCase();
    toast(T("تم إرسال طلبك ✓ ستتمكن من الدخول بعد موافقة المسؤول.","Request sent ✓ You can sign in once an admin approves it."));}
   catch(err){b.disabled=false;if(err.code==="NO_USERS"){SETUP=true;REG=false;render();return;}toast(err.message,true);}return;}
  try{const j=await api({action:SETUP?"setup":"login",username:f.username,password:f.password,name:f.name});
   AUTH={token:j.token,user:j.user};ls.set("qstss_auth",JSON.stringify(AUTH));SETUP=false;USERS=null;editUser=null;
-  toast(T("مرحبًا ","Welcome, ")+j.user.name);if(school)pickSchool(school);else{view="pick";render();}}
+  toast(T("مرحبًا ","Welcome, ")+j.user.name);if(school&&canSchool(school))pickSchool(school);else{school=null;view="pick";render();}}
  catch(err){b.disabled=false;if(err.code==="NO_USERS"){SETUP=true;render();return;}if(err.code==="ALREADY_SET_UP"){SETUP=false;render();}toast(err.message,true);}}
 async function logout(){try{await api({action:"logout"});}catch(e){}
  AUTH=null;ls.del("qstss_auth");SCHOOLS.forEach(s=>ls.del("qstss_cache:"+s.id));DB=null;USERS=null;view="pick";render();}
@@ -370,24 +391,28 @@ function usersView(){if(!isAdmin())return `<div class="card">${T("هذه الص�
  if(!USERS){loadUsers();return `<div class="card">${T("جارٍ التحميل…","Loading…")}</div>`;}
  const ed=editUser?USERS.find(u=>u.username===editUser):null,pend=USERS.filter(u=>u.active==="pending");
  return `${freezeCard()}${pend.length?`<div class="card" style="border:2px solid #f0d58a"><h2>${T("طلبات بانتظار الموافقة","Waiting for approval")} (${pend.length})</h2>
- <div class="wrap"><table><thead><tr><th>${T("اسم المستخدم","Username")}</th><th>${T("الاسم","Name")}</th><th>${T("تاريخ الطلب","Requested")}</th><th></th></tr></thead><tbody>
- ${pend.map(u=>`<tr><td dir="ltr">${esc(u.username)}</td><td>${esc(u.name)}</td><td>${esc(String(u.created||"").slice(0,10))}</td>
+ <div class="wrap"><table><thead><tr><th>${T("اسم المستخدم","Username")}</th><th>${T("الاسم","Name")}</th><th>${T("المدرسة","School")}</th><th>${T("تاريخ الطلب","Requested")}</th><th></th></tr></thead><tbody>
+ ${pend.map(u=>`<tr><td dir="ltr">${esc(u.username)}</td><td>${esc(u.name)}</td><td>${scText(u)}</td><td>${esc(String(u.created||"").slice(0,10))}</td>
  <td style="white-space:nowrap"><button class="btn sm" onclick="approveUser('${jsq(u.username)}')">${T("موافقة","Approve")}</button> <button class="btn sm alt" onclick="delUser('${jsq(u.username)}',1)">${T("رفض","Reject")}</button></td></tr>`).join("")}
  </tbody></table></div><p class="muted">${T("تأكد من أن الاسم لموظف في المدرسة قبل الموافقة. يُضاف كموظف، ويمكنك تغيير صلاحيته لاحقًا.","Check the name belongs to a member of staff before approving. They are added as Staff; you can change the role later.")}</p></div>`:""}
  <div class="card"><h2>${ed?T("تعديل مستخدم","Edit user"):T("إضافة مستخدم","Add a user")}</h2>
  <form id="uf" onsubmit="saveUser(event)">
  <label class="req"><span>${T("اسم المستخدم","Username")}</span><input name="username" required pattern="[A-Za-z0-9._\\-]{3,40}" title="${T("3–40 حرفًا إنجليزيًا أو رقمًا أو . _ -","3–40 English letters, numbers, . _ -")}" autocapitalize="none" spellcheck="false" autocomplete="off" dir="ltr" value="${esc(ed?ed.username:"")}" ${ed?"readonly":""}></label>
  <label class="req"><span>${T("الاسم الكامل","Full name")}</span><input name="name" required maxlength="80" autocomplete="off" value="${esc(ed?ed.name:"")}"></label>
- <label><span>${T("الصلاحية","Role")}</span><select name="role"><option value="staff">${T("موظف","Staff")}</option><option value="admin" ${ed&&ed.role==="admin"?"selected":""}>${T("مسؤول (يدير المستخدمين)","Admin (manages users)")}</option></select></label>
+ <label><span>${T("الصلاحية","Role")}</span><select name="role" onchange="document.getElementById('ufsc').hidden=this.value==='admin'"><option value="staff">${T("موظف","Staff")}</option><option value="admin" ${ed&&ed.role==="admin"?"selected":""}>${T("مسؤول (يدير المستخدمين)","Admin (manages users)")}</option></select></label>
  <label><span>${T("الحالة","Status")}</span><select name="active"><option value="yes">${T("نشط","Active")}</option><option value="no" ${ed&&ed.active==="no"?"selected":""}>${T("موقوف","Disabled")}</option></select></label>
+ <div class="full" id="ufsc" ${ed&&ed.role==="admin"?"hidden":""}>${schoolChecks(ed?(scParse(ed.schools)||"all"):[],T("المدارس المسموح بها (يرى ويعدّل هذه المدارس فقط)","Allowed schools (can view and edit only these)"))}</div>
  ${pwIn("password",ed?T("كلمة مرور جديدة (اتركها فارغة للإبقاء)","New password (leave empty to keep)"):T("كلمة المرور (8 أحرف على الأقل)","Password (at least 8 characters)"),"new-password",!ed)}
  <div class="full bar"><button class="btn" id="ubtn">${ed?T("حفظ التعديل","Save changes"):T("إضافة المستخدم","Add user")}</button>${ed?`<button type="button" class="btn alt" onclick="editUser=null;render()">${T("إلغاء","Cancel")}</button>`:""}
  <span class="muted">${T("أعطِ كل موظف اسم المستخدم وكلمة المرور، ويمكنه تغييرها بعد الدخول.","Give each person their username and password; they can change the password after signing in.")}</span></div></form></div>
  <div class="card"><h3>${T("المستخدمون","Users")} (${USERS.length})</h3>
- <div class="bar" id="ubar"><span class="muted">${T("حدّد مستخدمين لإيقاف التعديل لهم أو استئنافه (يبقى بإمكانهم الدخول والاطلاع والتصدير). لا يمكن إيقاف المسؤولين.","Tick users to pause or resume their editing (they can still sign in, view and export). Admins can't be paused.")}</span>
- <button class="btn sm red" id="upause" onclick="pauseSel(true)" hidden></button><button class="btn sm" id="uresume" onclick="pauseSel(false)" hidden></button></div>
- <div class="wrap"><table id="ut"><thead><tr><th><input type="checkbox" id="uselall" title="${T("تحديد الكل","Select all")}" aria-label="${T("تحديد كل الموظفين","Select all staff")}" onchange="uSelAll(this.checked)"></th><th>${T("اسم المستخدم","Username")}</th><th>${T("الاسم","Name")}</th><th>${T("الصلاحية","Role")}</th><th>${T("الحالة","Status")}</th><th></th></tr></thead><tbody>
- ${USERS.map(u=>`<tr><td>${u.role==="admin"?"":`<input type="checkbox" class="usel" aria-label="${T("تحديد","Select")} ${esc(u.username)}" ${USEL.has(u.username)?"checked":""} onchange="uSel('${jsq(u.username)}',this.checked)">`}</td><td dir="ltr">${esc(u.username)}</td><td>${esc(u.name)}</td><td>${u.role==="admin"?T("مسؤول","Admin"):T("موظف","Staff")}</td><td>${u.active==="no"?`<span class="tag red">${T("موقوف","Disabled")}</span>`:u.active==="pending"?`<span class="tag">${T("بانتظار الموافقة","Awaiting approval")}</span>`:T("نشط","Active")}${u.paused&&u.role!=="admin"?` <span class="tag red">⏸ ${T("التعديل موقوف","Editing paused")}</span>`:""}</td>
+ ${(n=>n?`<p class="note">${T(`${n} موظف لم تُحدَّد مدارسهم بعد، ويرون كل المدارس حتى تحددها لهم.`,`${n} staff have no schools assigned yet; they see all schools until you assign them.`)}</p>`:"")(USERS.filter(u=>u.role!=="admin"&&u.active!=="pending"&&!scParse(u.schools)).length)}
+ <div class="bar" id="ubar"><span class="muted">${T("حدّد مستخدمين لتحديد مدارسهم، أو لإيقاف التعديل لهم أو استئنافه (يبقى بإمكانهم الدخول والاطلاع والتصدير). المسؤولون يرون كل المدارس ولا يمكن إيقافهم.","Tick users to set their schools, or to pause or resume their editing (they can still sign in, view and export). Admins see all schools and can't be paused.")}</span>
+ <button class="btn sm" id="uschools" onclick="toggleUSc()" hidden></button><button class="btn sm red" id="upause" onclick="pauseSel(true)" hidden></button><button class="btn sm" id="uresume" onclick="pauseSel(false)" hidden></button></div>
+ <div id="uscbox" hidden style="margin:8px 0">${schoolChecks([],T("المدارس المسموح بها للمستخدمين المحددين","Allowed schools for the selected users"))}
+ <div class="bar" style="margin-top:8px"><button class="btn" onclick="schoolsSel()">${T("حفظ المدارس للمحددين","Save schools for selected")}</button><button class="btn alt" onclick="toggleUSc(false)">${T("إلغاء","Cancel")}</button></div></div>
+ <div class="wrap"><table id="ut"><thead><tr><th><input type="checkbox" id="uselall" title="${T("تحديد الكل","Select all")}" aria-label="${T("تحديد كل الموظفين","Select all staff")}" onchange="uSelAll(this.checked)"></th><th>${T("اسم المستخدم","Username")}</th><th>${T("الاسم","Name")}</th><th>${T("المدارس","Schools")}</th><th>${T("الصلاحية","Role")}</th><th>${T("الحالة","Status")}</th><th></th></tr></thead><tbody>
+ ${USERS.map(u=>`<tr><td>${u.role==="admin"?"":`<input type="checkbox" class="usel" aria-label="${T("تحديد","Select")} ${esc(u.username)}" ${USEL.has(u.username)?"checked":""} onchange="uSel('${jsq(u.username)}',this.checked)">`}</td><td dir="ltr">${esc(u.username)}</td><td>${esc(u.name)}</td><td>${scText(u)}</td><td>${u.role==="admin"?T("مسؤول","Admin"):T("موظف","Staff")}</td><td>${u.active==="no"?`<span class="tag red">${T("موقوف","Disabled")}</span>`:u.active==="pending"?`<span class="tag">${T("بانتظار الموافقة","Awaiting approval")}</span>`:T("نشط","Active")}${u.paused&&u.role!=="admin"?` <span class="tag red">⏸ ${T("التعديل موقوف","Editing paused")}</span>`:""}</td>
  <td style="white-space:nowrap"><button class="btn sm" onclick="editUser='${jsq(u.username)}';render();scrollTo(0,0)">${T("تعديل","Edit")}</button>${u.username===AUTH.user.username?"":` <button class="btn sm alt" onclick="delUser('${jsq(u.username)}')">${T("حذف","Delete")}</button>`}</td></tr>`).join("")}
  </tbody></table></div></div>`;}
 // ===== pick several users and pause / resume their editing =====
@@ -398,12 +423,25 @@ function updUSel(){if(!USERS)return;[...USEL].forEach(u=>USERS.some(x=>x.usernam
  const p=document.getElementById("upause"),r=document.getElementById("uresume"),a=document.getElementById("uselall"),n=USERS.filter(u=>u.role!=="admin").length;
  if(p){p.hidden=!USEL.size;p.textContent=`⏸ ${T("إيقاف التعديل للمحددين","Pause editing for selected")} (${USEL.size})`;}
  if(r){r.hidden=!USEL.size;r.textContent=`▶ ${T("استئناف التعديل للمحددين","Resume editing for selected")} (${USEL.size})`;}
+ const s=document.getElementById("uschools");if(s){s.hidden=!USEL.size;s.textContent=`🏫 ${T("تحديد المدارس للمحددين","Set schools for selected")} (${USEL.size})`;}
+ if(!USEL.size)toggleUSc(false);
  if(a)a.checked=n>0&&USEL.size===n;}
 async function pauseSel(on){const us=USERS.filter(u=>USEL.has(u.username));if(!us.length)return;
  if(!await ask((on?T(`إيقاف التعديل لـ ${us.length} مستخدم؟ يبقى بإمكانهم الدخول والاطلاع والتصدير.`,`Pause editing for ${us.length} user(s)? They can still sign in, view and export.`):T(`استئناف التعديل لـ ${us.length} مستخدم؟`,`Resume editing for ${us.length} user(s)?`))+"\n"+us.slice(0,10).map(u=>"• "+u.name+" ("+u.username+")").join("\n")+(us.length>10?"\n… +"+(us.length-10):"")))return;
  try{USERS=(await api({action:"user_pause",usernames:us.map(u=>u.username),on})).users;USEL.clear();toast(on?T(`تم إيقاف التعديل لـ ${us.length} مستخدم ⏸`,`Editing paused for ${us.length} user(s) ⏸`):T(`تم استئناف التعديل لـ ${us.length} مستخدم ✓`,`Editing resumed for ${us.length} user(s) ✓`));render();}
  catch(err){toast(err.message,true);}}
-async function saveUser(e){e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),b=document.getElementById("ubtn");b.disabled=true;
+function toggleUSc(on){const b=document.getElementById("uscbox");if(!b)return;b.hidden=on===undefined?!b.hidden:!on;
+ if(!b.hidden){const us=USERS.filter(u=>USEL.has(u.username)),v=us.length?scParse(us[0].schools):"";   // start from the first selected user's schools
+  b.querySelectorAll("input[name=sc]").forEach(c=>{c.checked=v==="all"||(Array.isArray(v)&&v.includes(c.value));c.disabled=v==="all"&&c.value!=="all";});}}
+async function schoolsSel(){const us=USERS.filter(u=>USEL.has(u.username)),sc=readSchools(document.getElementById("uscbox"));if(!us.length)return;
+ if(sc!=="all"&&!sc.length){toast(T("اختر مدرسة واحدة على الأقل، أو «كل المدارس»","Choose at least one school, or “All schools”"),true);return;}
+ const txt=sc==="all"?T("كل المدارس","All schools"):sc.map(SS).join("، ");
+ if(!await ask(T(`تحديد مدارس ${us.length} مستخدم: ${txt}؟ سيرون ويعدّلون هذه المدارس فقط.`,`Set the schools of ${us.length} user(s) to: ${txt}? They will see and edit only these schools.`)+"\n"+us.slice(0,10).map(u=>"• "+u.name+" ("+u.username+")").join("\n")+(us.length>10?"\n… +"+(us.length-10):"")))return;
+ try{USERS=(await api({action:"user_schools",usernames:us.map(u=>u.username),schools:sc})).users;USEL.clear();toast(T(`تم تحديد المدارس لـ ${us.length} مستخدم ✓`,`Schools set for ${us.length} user(s) ✓`));render();}
+ catch(err){toast(err.message,true);}}
+async function saveUser(e){e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),b=document.getElementById("ubtn");
+ delete f.sc;if(f.role!=="admin"){f.schools=readSchools(e.target);if(f.schools!=="all"&&!f.schools.length){toast(T("اختر مدرسة واحدة على الأقل، أو «كل المدارس»","Choose at least one school, or “All schools”"),true);return;}}
+ b.disabled=true;
  try{USERS=(await api({action:"user_save",user:f})).users;toast(editUser?T("تم حفظ التعديل ✓","Changes saved ✓"):T("تمت إضافة المستخدم ✓","User added ✓"));editUser=null;render();}
  catch(err){b.disabled=false;toast(err.message,true);}}
 async function delUser(u,reject){if(!await ask(reject?T(`رفض طلب ${u} وحذفه؟`,`Reject and remove the request from ${u}?`):T(`حذف المستخدم ${u}؟ لن يتمكن من الدخول. (البنود التي أدخلها تبقى.)`,`Delete user ${u}? They will no longer be able to sign in. (Items they entered stay.)`)))return;
@@ -604,7 +642,7 @@ async function otherList(t){return REMOTE?normData((await api({action:"list",sch
 async function otherSave(t,cat,recs){if(REMOTE)return api({action:"save",school:t,cat,records:recs});
  const d=loadLocal(t);d[cat].push(...recs);saveLocal(t,d);}
 function copyDlg(k){const xs=DB[k].filter(x=>SEL.has(x.id));if(!xs.length)return;
- const others=SCHOOLS.filter(s=>s.id!==school);
+ const others=allowedSchools().filter(s=>s.id!==school);
  const prev=document.activeElement,d=document.createElement("div");d.className="dlg";
  d.innerHTML=`<div class="dlgb" role="dialog" aria-modal="true" style="max-width:560px"><h3 style="margin-top:0">${T(`نسخ ${xs.length} بند إلى مدرسة أخرى`,`Copy ${xs.length} item${xs.length>1?"s":""} to another school`)}</h3>
  <p class="muted" style="margin:0 0 10px">${T("من","From")}: <b>${esc(T(...(s=>[s.ar,s.en])(SCHOOLS.find(s=>s.id===school))))} – ${esc(tr(C[k].title))}</b><br>${xs.slice(0,6).map(x=>"• "+esc(x.item)).join("<br>")}${xs.length>6?`<br>… +${xs.length-6}`:""}</p>
@@ -841,6 +879,7 @@ function help(){return `<div class="card"><h2>${T("التعليمات","Instruct
  <li>${T("لكل موظف حساب خاص (اسم مستخدم وكلمة مرور). أنشئ حسابك من «ليس لديك حساب؟ أنشئ حسابًا» في صفحة الدخول، وتستطيع الدخول بعد موافقة المسؤول من صفحة «المستخدمون». لتغيير كلمة المرور اضغط على اسمك أعلى الصفحة، وعند الانتهاء اضغط «تسجيل الخروج» خاصة على الأجهزة المشتركة.","Each person has their own account (username and password). Create yours with “No account yet? Create one” on the sign-in page; you can sign in once an admin approves it on the Users page. To change your password, click your name at the top; when you finish, press “Sign out”, especially on shared computers.")}</li>
  <li>${T("يمكن للمسؤول إيقاف التعديل مؤقتًا من صفحة «المستخدمون» (مثلًا عند انتهاء فترة الإدخال). أثناء الإيقاف تظهر رسالة أعلى الصفحات، ويمكن للمستخدمين الاطلاع على البنود وتصديرها فقط، بينما يبقى المسؤولون قادرين على التعديل.","An admin can pause editing from the Users page (for example when the entry period ends). While paused, a message shows at the top of the pages and users can only view and export items; admins can still edit.")}</li>
  <li>${T("ويمكن للمسؤول أيضًا إيقاف التعديل لمستخدمين محددين فقط: حدّدهم في جدول «المستخدمون» ثم اضغط «إيقاف التعديل للمحددين»، ولإعادته اضغط «استئناف التعديل للمحددين».","An admin can also pause editing for chosen users only: tick them in the Users table and press “Pause editing for selected”; press “Resume editing for selected” to undo it.")}</li>
+ <li>${T("صلاحية المدارس: يرى كل مستخدم ويعدّل المدارس المحددة لحسابه فقط. يحددها المسؤول عند إضافة المستخدم أو تعديله، أو لعدة مستخدمين معًا بتحديدهم ثم «تحديد المدارس للمحددين» (مدرسة واحدة أو عدة مدارس أو «كل المدارس»). عند إنشاء حساب جديد يختار الموظف مدرسته. المسؤولون يرون كل المدارس.","School access: each user sees and edits only the schools set for their account. An admin sets them when adding or editing a user, or for several users at once by ticking them and pressing “Set schools for selected” (one school, several, or “All schools”). New staff choose their school when they create an account. Admins see all schools.")}</li>
  <li>${T("اختر مدرستك أولًا. يمكنك تغييرها من زر «تغيير المدرسة» أعلى الصفحة.","Choose your school first. You can change it with the “Change school” button at the top.")}</li>
  <li>${T("اختر الصفحة المناسبة من الشريط العلوي، وعبّئ الحقول (المعلّمة بـ * إلزامية). يُحسب الإجمالي تلقائيًا.","Pick the right page from the top bar and fill in the fields (* = required). The total is calculated automatically.")}</li>
  <li>${T("صفحات المصروفات التشغيلية (بلون مختلف في الشريط العلوي) تُدخل فيها التكلفة الإجمالية لكل بند مباشرة: المستلزمات المكتبية والقرطاسية (الصف والقسم والصنف والكمية والتكلفة الإجمالية)، والمطبوعات (اختر الفئة ثم أدرج الأصناف)، والضيافة ولوازم التنظيف (أصناف الضيافة كلٌّ بتكلفته، ولوازم التنظيف بند إجمالي)، أما التكاليف العمالية وصيانة المعدات والخدمات الصحية وهدايا الطلبة والموظفين فبند إجمالي بالتكلفة فقط.","Operating-expense pages (a different colour in the top bar) take the total cost of each line directly: Office Supplies & Stationery (grade, department, item, quantity and total cost), Printing (choose the category, then list the items), Hospitality & Cleaning (each hospitality item with its cost; cleaning supplies as one overall line), and Labour Costs, Equipment Maintenance, Health & Nursing Services and Student & Staff Gifts as one overall line with its cost only.")}</li>
