@@ -551,9 +551,9 @@ async function fillFromLink(){const inp=document.getElementById("lnk"),b=documen
  if(f.elements.qty)f.elements.qty.focus();}
 
 // ===== filters (lab/department, person, item type, search) =====
-const F=k=>flt[k]||(flt[k]={g:"",by:"",type:"",q:""});
+const F=k=>flt[k]||(flt[k]={g:"",by:"",type:"",q:"",np:false});
 function filtered(k){const f=F(k),g=grpKey(k),q=nrm(f.q);
- return DB[k].filter(x=>(!f.g||!g||x[g]===f.g)&&(!f.by||(x.by||"")===f.by)&&(!f.type||x.itemType===f.type)&&(!q||nrm(Object.values(x).map(v=>v+" "+tr(v)).join(" ")).includes(q)));}
+ return DB[k].filter(x=>(!f.g||!g||x[g]===f.g)&&(!f.by||(x.by||"")===f.by)&&(!f.type||x.itemType===f.type)&&(!f.np||!hasPrice(k,x))&&(!q||nrm(Object.values(x).map(v=>v+" "+tr(v)).join(" ")).includes(q)));}
 function filterBar(k){const f=F(k),g=grpKey(k),rows=DB[k];
  const people=[...new Set(rows.map(x=>x.by).filter(Boolean).concat(f.by?[f.by]:[]))].sort();
  const opt=(v,t,sel)=>`<option value="${esc(v)}" ${sel?"selected":""}>${esc(t)}</option>`;
@@ -562,7 +562,9 @@ function filterBar(k){const f=F(k),g=grpKey(k),rows=DB[k];
  h+=`<label>${T("مقدم الطلب","Person")}<select onchange="setF('${k}','by',this.value)">${opt("",T("الجميع","Everyone"),!f.by)}${people.map(p=>opt(p,p,f.by===p)).join("")}</select></label>`;
  if(C[k].f.some(x=>x[0]==="itemType"))h+=`<label>${T("نوع البند","Item type")}<select onchange="setF('${k}','type',this.value)">${opt("",T("الكل","All"),!f.type)}${L.itemType.map(o=>opt(o,tr(o),f.type===o)).join("")}</select></label>`;
  h+=`<label>${T("بحث","Search")}<input value="${esc(f.q)}" oninput="setF('${k}','q',this.value)"></label>`;
- if(f.g||f.by||f.type||f.q)h+=`<button class="btn sm alt" style="align-self:flex-end" onclick="flt['${k}']=null;render()">${T("مسح الفلاتر","Clear filters")}</button>`;
+ {const n=rows.filter(x=>!hasPrice(k,x)).length;
+  h+=`<label style="display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;width:auto;align-self:flex-end;padding-bottom:6px;${n?"color:#b00020;font-weight:bold":""}"><input type="checkbox" style="width:auto" ${f.np?"checked":""} onchange="setF('${k}','np',this.checked);render()">${T("بنود دون سعر فقط","Only items without price")} (${n})</label>`;}
+ if(f.g||f.by||f.type||f.q||f.np)h+=`<button class="btn sm alt" style="align-self:flex-end" onclick="flt['${k}']=null;render()">${T("مسح الفلاتر","Clear filters")}</button>`;
  return h;}
 function setF(k,key,v){F(k)[key]=v;updTable(k);}
 function updTable(k){const c=C[k],rows=filtered(k),pairs=dupPairs(k);
@@ -801,16 +803,18 @@ async function exportXlsx(empty){try{await loadXLSX();const wb=XLSX.utils.book_n
 
 // ===== dashboard / RFQ / data / help =====
 function labGo(i){F("labs").g=L.labs[i];go("labs");}
+// open a page showing only its items without a price (no page given: the first page that has some)
+function npGo(k){k=k||Object.keys(C).find(c=>DB[c].some(x=>!hasPrice(c,x)));if(!k)return;flt[k]={g:"",by:"",type:"",q:"",np:true};go(k);}
 function dash(){let T0=0,N=0,NP=0,PEND=0;
  const rows=Object.entries(C).map(([k,c])=>{const r=DB[k],t=r.reduce((s,x)=>s+total(k,x),0),np=r.filter(x=>!hasPrice(k,x)).length,p=r.filter(x=>x.status===L.status[1]).length;T0+=t;N+=r.length;NP+=np;PEND+=p;
   const head=c.op&&k===Object.keys(C).find(x=>C[x].op)?`<tr><th colspan="5" style="text-align:start;background:#f3ead7">${T("المصروفات التشغيلية","Operating expenses")}</th></tr>`:"";
-  return `${head}<tr><td><a href="#" onclick="go('${k}');return false">${esc(tr(c.title))}</a></td><td>${r.length}</td><td>${fmt(t)}</td><td>${np}</td><td>${p}</td></tr>`;}).join("");
+  return `${head}<tr><td><a href="#" onclick="go('${k}');return false">${esc(tr(c.title))}</a></td><td>${r.length}</td><td>${fmt(t)}</td><td>${np?`<a href="#" style="color:#b00020;font-weight:bold" onclick="npGo('${k}');return false" title="${T("اعرض البنود دون سعر","Show the items without a price")}">${np}</a>`:0}</td><td>${p}</td></tr>`;}).join("");
  const exp=DB.subs.filter(x=>{const d=days(x.end);return d!==""&&d>=0&&d<=60;}).length;
  const labRows=L.labs.map(l=>{const r=DB.labs.filter(x=>x.lab===l),sum=t=>r.filter(x=>!t||x.itemType===t).reduce((s,x)=>s+total("labs",x),0);
   return `<tr><td><a href="#" onclick="labGo(${L.labs.indexOf(l)});return false">${esc(tr(l))}</a></td><td>${r.length}</td><td>${fmt(sum(L.itemType[0]))}</td><td>${fmt(sum(L.itemType[1]))}</td><td>${fmt(sum())}</td></tr>`;}).join("");
  const k=[[T("إجمالي التكلفة التقديرية","Total Est. Cost"),fmt(T0)],[T("إجمالي عدد البنود","Total Items"),N],[T("بنود دون سعر","Items without Price"),NP],[T("طلبات بانتظار الاعتماد","Pending Approval"),PEND],[T("اشتراكات تنتهي خلال 60 يومًا","Subscriptions Expiring in 60 Days"),exp]];
  return `${!REMOTE?`<p class="note">${T("تنبيه: الموقع غير متصل بجدول مشترك بعد، لذلك تُحفظ البيانات في هذا المتصفح فقط ولا يراها الآخرون.","Note: the site isn't connected to a shared sheet yet, so data is saved in this browser only and others can't see it.")}</p>`:""}
- <div class="kpis">${k.map(([a,b])=>`<div class="kpi">${a}<b>${b}</b></div>`).join("")}</div>
+ <div class="kpis">${k.map(([a,b],i)=>i===2&&b?`<a href="#" class="kpi" style="display:block;color:inherit;text-decoration:none;cursor:pointer" onclick="npGo();return false" title="${T("اعرض البنود دون سعر","Show the items without a price")}">${a}<b style="color:#b00020">${b} ›</b></a>`:`<div class="kpi">${a}<b>${b}</b></div>`).join("")}</div>
  <div class="card"><h3>${T("حسب الفئة","By Category")}</h3><div class="wrap"><table><thead><tr><th>${T("الفئة","Category")}</th><th>${T("عدد البنود","Items")}</th><th>${T("الإجمالي","Total")}</th><th>${T("دون سعر","No Price")}</th><th>${T("بانتظار الاعتماد","Pending")}</th></tr></thead><tbody>${rows}</tbody></table></div></div>
  <div class="card"><h3>${T("سجل المختبرات","Labs Register")}</h3><div class="wrap"><table><thead><tr><th>${T("المختبر","Lab")}</th><th>${T("عدد البنود","Items")}</th><th>${T("مستهلكات","Consumables")}</th><th>${T("أصول","Assets")}</th><th>${T("الإجمالي","Total")}</th></tr></thead><tbody>${labRows}</tbody></table></div></div>`;}
 
@@ -892,6 +896,7 @@ function help(){return `<div class="card"><h2>${T("التعليمات","Instruct
  <li>${T("لنسخ بنود (أو مختبر/قسم كامل) إلى مدرسة أخرى: استخدم الفلتر لعرض المختبر/القسم، حدّد البنود (أو المربع في رأس الجدول لتحديد الكل الظاهر)، ثم اضغط «نسخ إلى مدرسة أخرى» واختر مدرسة أو أكثر. تبقى البنود الأصلية هنا، ويمكن تخطّي البنود الموجودة مسبقًا هناك.","To copy items (or a whole lab/department) to another school: filter to that lab/department, tick the items (or the box in the table header to select all shown), then click “Copy to another school” and pick one or more schools. The originals stay here, and items that school already has can be skipped.")}</li>
  <li>${T("لحذف عدة بنود معًا: ضع علامة في المربع بجانب رقم كل بند (أو المربع في رأس الجدول لتحديد الكل الظاهر)، ثم اضغط «حذف المحدد». وبالطريقة نفسها يمكن تغيير حالة البنود المحددة معًا من قائمة «تغيير حالة المحدد».","To delete several items together: tick the box next to each item's number (or the box in the table header to select all shown), then press “Delete selected”. In the same way, change the status of all ticked items at once from the “Change status of selected” list.")}</li>
  <li>${T("استخدم الفلاتر فوق الجدول (المختبر، مقدم الطلب، نوع البند، البحث).","Use the filters above the table (lab, person, item type, search).")}</li>
+ <li>${T("للعثور على البنود التي ليس لها سعر: اضغط «بنود دون سعر» في لوحة الملخص أو الرقم الأحمر في عمود «دون سعر»، أو ضع علامة على «بنود دون سعر فقط» فوق جدول أي صفحة.","To find items with no price: click “Items without Price” on the Dashboard or the red number in the “No Price” column, or tick “Only items without price” above any page's table.")}</li>
  <li>${T("لإضافة بنود كثيرة: «استيراد من Excel» بملف بنفس عناوين الأعمدة، ثم عدّل البنود في الموقع.","To add many items: “Import from Excel” with a file that has the same column titles, then edit the items on the site.")}</li>
  <li>${T("البنود بحالة «طلب عروض أسعار» تظهر في صفحة RFQ للطباعة.","Items with status “RFQ” appear on the RFQ page, ready to print.")}</li>
  <li>${T("زر English / العربية أعلى الصفحة يبدّل لغة الموقع.","The English / العربية button at the top switches the language.")}</li></ol></div>`;}
