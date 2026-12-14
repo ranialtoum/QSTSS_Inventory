@@ -60,6 +60,7 @@ select.st{padding:3px 4px;font-size:12px;min-width:110px}
 /* editing paused: hide the controls that change data (the server refuses them anyway) */
 body.ro #f,body.ro .lnk,body.ro #lnkmsg,body.ro [onclick^="pickExcel"],body.ro [onclick^="uploadLocal"],body.ro label:has(>[onchange^="imp("]),body.ro [onclick^="edit("],body.ro [onclick^="del("],body.ro [onclick^="ignoreDup"],body.ro #stsel,body.ro #mvsel,body.ro #cpsel,body.ro #delsel,body.ro input.sel,body.ro #selall{display:none!important}
 body.ro select.st{pointer-events:none;-webkit-appearance:none;appearance:none;border-color:transparent;background:transparent}
+.srt{background:none;border:0;padding:0;font:inherit;font-weight:bold;color:inherit;cursor:pointer;white-space:nowrap}.srt:hover{text-decoration:underline}.srt span{opacity:.6;font-size:.85em}
 </style>
 </head>
 <body>
@@ -411,10 +412,20 @@ function usersView(){if(!isAdmin())return `<div class="card">${T("هذه الص�
  <button class="btn sm" id="uschools" onclick="toggleUSc()" hidden></button><button class="btn sm red" id="upause" onclick="pauseSel(true)" hidden></button><button class="btn sm" id="uresume" onclick="pauseSel(false)" hidden></button></div>
  <div id="uscbox" hidden style="margin:8px 0">${schoolChecks([],T("المدارس المسموح بها للمستخدمين المحددين","Allowed schools for the selected users"))}
  <div class="bar" style="margin-top:8px"><button class="btn" onclick="schoolsSel()">${T("حفظ المدارس للمحددين","Save schools for selected")}</button><button class="btn alt" onclick="toggleUSc(false)">${T("إلغاء","Cancel")}</button></div></div>
- <div class="wrap"><table id="ut"><thead><tr><th><input type="checkbox" id="uselall" title="${T("تحديد الكل","Select all")}" aria-label="${T("تحديد كل الموظفين","Select all staff")}" onchange="uSelAll(this.checked)"></th><th>${T("اسم المستخدم","Username")}</th><th>${T("الاسم","Name")}</th><th>${T("المدارس","Schools")}</th><th>${T("الصلاحية","Role")}</th><th>${T("الحالة","Status")}</th><th></th></tr></thead><tbody>
- ${USERS.map(u=>`<tr><td>${u.role==="admin"?"":`<input type="checkbox" class="usel" aria-label="${T("تحديد","Select")} ${esc(u.username)}" ${USEL.has(u.username)?"checked":""} onchange="uSel('${jsq(u.username)}',this.checked)">`}</td><td dir="ltr">${esc(u.username)}</td><td>${esc(u.name)}</td><td>${scText(u)}</td><td>${u.role==="admin"?T("مسؤول","Admin"):T("موظف","Staff")}</td><td>${u.active==="no"?`<span class="tag red">${T("موقوف","Disabled")}</span>`:u.active==="pending"?`<span class="tag">${T("بانتظار الموافقة","Awaiting approval")}</span>`:T("نشط","Active")}${u.paused&&u.role!=="admin"?` <span class="tag red">⏸ ${T("التعديل موقوف","Editing paused")}</span>`:""}</td>
+ <div class="wrap"><table id="ut"><thead><tr><th><input type="checkbox" id="uselall" title="${T("تحديد الكل","Select all")}" aria-label="${T("تحديد كل الموظفين","Select all staff")}" onchange="uSelAll(this.checked)"></th>${[["username",T("اسم المستخدم","Username")],["name",T("الاسم","Name")],["schools",T("المدارس","Schools")],["role",T("الصلاحية","Role")],["status",T("الحالة","Status")]].map(([k,t])=>`<th aria-sort="${USORT.k===k?(USORT.d>0?"ascending":"descending"):"none"}"><button type="button" class="srt" onclick="uSort('${k}')" title="${T("اضغط للترتيب","Click to sort")}">${t} <span aria-hidden="true">${USORT.k===k?(USORT.d>0?"▲":"▼"):"↕"}</span></button></th>`).join("")}<th></th></tr></thead><tbody>
+ ${usersSorted().map(u=>`<tr><td>${u.role==="admin"?"":`<input type="checkbox" class="usel" aria-label="${T("تحديد","Select")} ${esc(u.username)}" ${USEL.has(u.username)?"checked":""} onchange="uSel('${jsq(u.username)}',this.checked)">`}</td><td dir="ltr">${esc(u.username)}</td><td>${esc(u.name)}</td><td>${scText(u)}</td><td>${u.role==="admin"?T("مسؤول","Admin"):T("موظف","Staff")}</td><td>${u.active==="no"?`<span class="tag red">${T("موقوف","Disabled")}</span>`:u.active==="pending"?`<span class="tag">${T("بانتظار الموافقة","Awaiting approval")}</span>`:T("نشط","Active")}${u.paused&&u.role!=="admin"?` <span class="tag red">⏸ ${T("التعديل موقوف","Editing paused")}</span>`:""}</td>
  <td style="white-space:nowrap"><button class="btn sm" onclick="editUser='${jsq(u.username)}';render();scrollTo(0,0)">${T("تعديل","Edit")}</button>${u.username===AUTH.user.username?"":` <button class="btn sm alt" onclick="delUser('${jsq(u.username)}')">${T("حذف","Delete")}</button>`}</td></tr>`).join("")}
  </tbody></table></div></div>`;}
+// ===== sort the users table by clicking a column title (click again to reverse) =====
+let USORT={k:"",d:1};
+function uSort(k){USORT=USORT.k===k?{k,d:-USORT.d}:{k,d:1};render();}
+function uKey(u,k){
+ if(k==="schools"){if(u.role==="admin")return "0";const v=scParse(u.schools);return v===""?"￿":v==="all"?"1":"2"+v.map(SS).sort().join(",");}   // admins, all schools, named schools, then not assigned
+ if(k==="role")return u.role==="admin"?"0":"1";
+ if(k==="status")return u.active==="pending"?"0":u.active==="no"?"3":u.paused&&u.role!=="admin"?"2":"1";   // awaiting approval, active, paused, disabled
+ return String(u[k]||"").toLowerCase();}
+function usersSorted(){if(!USORT.k)return USERS;const c=new Intl.Collator(undefined,{numeric:true,sensitivity:"base"});
+ return USERS.map((u,i)=>[u,i]).sort((a,b)=>c.compare(uKey(a[0],USORT.k),uKey(b[0],USORT.k))*USORT.d||c.compare(a[0].name||"",b[0].name||"")||a[1]-b[1]).map(x=>x[0]);}
 // ===== pick several users and pause / resume their editing =====
 let USEL=new Set();
 function uSel(u,on){on?USEL.add(u):USEL.delete(u);updUSel();}
