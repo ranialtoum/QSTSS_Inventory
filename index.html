@@ -56,6 +56,10 @@ select.st{padding:3px 4px;font-size:12px;min-width:110px}
 .dlgb{background:#fff;border-radius:12px;padding:20px;max-width:480px;width:100%;box-shadow:0 8px 30px #0004}
 .dlgb p{white-space:pre-line;margin:0 0 16px;max-height:60vh;overflow:auto;line-height:1.6}
 .dlgb .bar{margin:0;justify-content:flex-end}.btn.red{background:#b00020}
+.note.frz{background:#fdecee;border-color:#e6a3ad}
+/* editing paused: hide the controls that change data (the server refuses them anyway) */
+body.ro #f,body.ro .lnk,body.ro #lnkmsg,body.ro [onclick^="pickExcel"],body.ro [onclick^="uploadLocal"],body.ro label:has(>[onchange^="imp("]),body.ro [onclick^="edit("],body.ro [onclick^="del("],body.ro [onclick^="ignoreDup"],body.ro #stsel,body.ro #mvsel,body.ro #cpsel,body.ro #delsel,body.ro input.sel,body.ro #selall{display:none!important}
+body.ro select.st{pointer-events:none;-webkit-appearance:none;appearance:none;border-color:transparent;background:transparent}
 </style>
 </head>
 <body>
@@ -212,14 +216,31 @@ const ERR={AUTH:["انتهت الجلسة، سجّل الدخول مرة أخر�
  WRONG_PASSWORD:["كلمة المرور الحالية غير صحيحة","The current password is wrong"],
  PENDING:["حسابك بانتظار موافقة المسؤول. ستتمكن من الدخول بعد الموافقة.","Your account is waiting for an admin's approval. You can sign in once it is approved."],
  USERNAME_TAKEN:["اسم المستخدم مستخدم من قبل. اختر اسمًا آخر.","That username is already taken. Choose another one."],
- NAME_REQUIRED:["اكتب اسمك الكامل","Enter your full name"],TOO_MANY:["طلبات تسجيل كثيرة. حاول لاحقًا.","Too many sign-up requests. Please try again later."],ADMIN_ONLY:["هذه الصفحة للمسؤولين فقط","Admins only"],ALREADY_SET_UP:["تم إنشاء حساب المسؤول مسبقًا. سجّل الدخول.","The admin account already exists. Please sign in."]};
+ NAME_REQUIRED:["اكتب اسمك الكامل","Enter your full name"],TOO_MANY:["طلبات تسجيل كثيرة. حاول لاحقًا.","Too many sign-up requests. Please try again later."],ADMIN_ONLY:["هذه الصفحة للمسؤولين فقط","Admins only"],ALREADY_SET_UP:["تم إنشاء حساب المسؤول مسبقًا. سجّل الدخول.","The admin account already exists. Please sign in."],
+ FROZEN:["التعديل على المنصة متوقف مؤقتًا من قبل المسؤول. لم يتم حفظ أي تغيير.","Editing is paused by an admin. Nothing was changed."]};
 async function api(p){const r=await fetch(API_URL,{method:"POST",body:JSON.stringify({...p,token:AUTH?AUTH.token:""})});
  if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();
  if(j.user&&AUTH){AUTH.user=j.user;ls.set("qstss_auth",JSON.stringify(AUTH));}
- if(!j.ok){const e=new Error(ERR[j.error]?T(...ERR[j.error]):(j.error||"Server error"));e.code=j.error;if(j.error==="AUTH")signedOut();throw e;}
+ if(!j.ok){const e=new Error(ERR[j.error]?T(...ERR[j.error]):(j.error||"Server error"));e.code=j.error;if(j.error==="AUTH")signedOut();
+  if(j.error==="FROZEN"&&AUTH&&!AUTH.user.frozen){AUTH.user.frozen={};ls.set("qstss_auth",JSON.stringify(AUTH));setTimeout(render);}throw e;}
  return j;}
 function signedOut(){AUTH=null;ls.del("qstss_auth");USERS=null;setTimeout(render);}
 const isAdmin=()=>!!(AUTH&&AUTH.user.role==="admin");
+// ===== editing paused by an admin (enforced by the server; the page only hides the controls) =====
+const frozen=()=>!!(REMOTE&&AUTH&&AUTH.user.frozen);
+const readOnly=()=>frozen()&&!isAdmin();
+function frozenBar(){if(!frozen())return "";const f=AUTH.user.frozen||{},note=f.note?`<br><b>${esc(f.note)}</b>`:"",when=f.at?` (${esc(String(f.at).slice(0,10))}${f.by?" – "+esc(f.by):""})`:"";
+ return `<div class="note frz">⏸ ${isAdmin()?T("التعديل متوقف مؤقتًا للمستخدمين. أنت مسؤول، لذلك يمكنك التعديل.","Editing is paused for users. You're an admin, so you can still edit.")+` <a href="#" onclick="go('users');return false">${T("استئناف التعديل","Resume editing")}</a>`
+  :T("التعديل على المنصة متوقف مؤقتًا من قبل المسؤول. يمكنك الاطلاع على البنود وتصديرها فقط.","Editing is paused by an admin. You can view and export items only.")}${when}${note}</div>`;}
+async function setFreeze(on){const note=on?(document.getElementById("fznote")||{}).value||"":"";
+ if(!await ask(on?T("إيقاف التعديل لجميع المستخدمين (عدا المسؤولين)؟ سيبقى بإمكانهم الدخول والاطلاع والتصدير.","Pause editing for all users (except admins)? They can still sign in, view and export."):T("استئناف التعديل لجميع المستخدمين؟","Resume editing for all users?")))return;
+ try{USERS=(await api({action:"freeze",on,note})).users;toast(on?T("تم إيقاف التعديل ⏸","Editing paused ⏸"):T("تم استئناف التعديل ✓","Editing resumed ✓"));render();}catch(err){toast(err.message,true);}}
+function freezeCard(){const f=AUTH.user.frozen;
+ return `<div class="card" style="border:2px solid ${f?"#b00020":"#ddd"}"><h2>${T("إيقاف التعديل مؤقتًا","Pause editing")}</h2>
+ ${f?`<p class="warn">${T("التعديل متوقف الآن للمستخدمين","Editing is paused for users")}${f.at?` — ${T("منذ","since")} ${esc(String(f.at).slice(0,16).replace("T"," "))}`:""}${f.by?` — ${esc(f.by)}`:""}${f.note?`<br>${T("الرسالة","Message")}: ${esc(f.note)}`:""}</p>
+  <button class="btn" onclick="setFreeze(false)">▶ ${T("استئناف التعديل","Resume editing")}</button>`
+ :`<p class="muted">${T("عند الإيقاف يستطيع المستخدمون الدخول والاطلاع على البنود وتصديرها فقط، ولا يمكنهم الإضافة أو التعديل أو الحذف أو تغيير الحالة أو النقل أو الاستيراد. يبقى المسؤولون قادرين على التعديل.","While paused, users can sign in, view and export items only: they can't add, edit, delete, change status, transfer or import. Admins can still edit.")}</p>
+  <div class="bar"><input id="fznote" maxlength="300" style="flex:1;min-width:220px" placeholder="${T("رسالة تظهر للمستخدمين (اختياري) — مثال: انتهت فترة الإدخال","Message shown to users (optional) — e.g. The entry period has ended")}"><button class="btn red" onclick="setFreeze(true)">⏸ ${T("إيقاف التعديل","Pause editing")}</button></div>`}</div>`;}
 const remote={
  async call(p){return normData((await api({...p,school})).data);},
  list(){return this.call({action:"list"})},
@@ -272,14 +293,16 @@ function nav(){const n=document.getElementById("nav");if(NODB.includes(view)||!D
  n.innerHTML=tabs.map(([k,t])=>`${k===firstOp||k==="rfq"?`<span class="sep" aria-hidden="true"></span>`:""}<button class="${k===view?"on":C[k]&&C[k].op?"op":""}" onclick="go('${k}')" ${C[k]&&C[k].op?`title="${T("المصروفات التشغيلية","Operating expenses")}"`:""}>${esc(tr(t))}</button>`).join("");}
 function render(){const h=document.documentElement;h.lang=lang;h.dir=lang==="ar"?"rtl":"ltr";
  document.title=T("حصر احتياجات المدارس","School Needs Inventory")+(school&&view!=="pick"?" – "+SN(school):"");
- header();nav();const a=document.getElementById("app");dirty=false;
+ header();nav();const a=document.getElementById("app");dirty=false;document.body.classList.toggle("ro",readOnly());
  if(REMOTE&&!AUTH){a.innerHTML=loginView();const u=document.querySelector("#lf [name=name],#lf [name=username]");if(u)u.focus();return;}
  if(view==="account"){a.innerHTML=account();return;}
  if(view==="users"){a.innerHTML=usersView();return;}
- if(view!=="pick"&&!DB){a.innerHTML=loadErr?`<div class="card"><h2>${T("تعذّر الاتصال بالجدول المشترك","Could not reach the shared sheet")}</h2><p class="warn">${esc(loadErr)}</p><button class="btn" onclick="refresh()">${T("إعادة المحاولة","Try again")}</button></div>`:`<div class="card">${T("جارٍ تحميل البيانات…","Loading data…")}</div>`;return;}
- a.innerHTML=view==="pick"?pick():view==="dash"?dash():view==="rfq"?rfq():view==="data"?data():view==="statuses"?statuses():view==="help"?help():view==="import"?importView():cat(view);
+ if(frozen()&&view!=="pick"){a.innerHTML=frozenBar()+renderView();}else a.innerHTML=renderView();
  const f=document.getElementById("f");
  if(f){f.oninput=()=>{dirty=true;updTot(f);};updTable(view);}}
+function renderView(){
+ if(view!=="pick"&&!DB)return loadErr?`<div class="card"><h2>${T("تعذّر الاتصال بالجدول المشترك","Could not reach the shared sheet")}</h2><p class="warn">${esc(loadErr)}</p><button class="btn" onclick="refresh()">${T("إعادة المحاولة","Try again")}</button></div>`:`<div class="card">${T("جارٍ تحميل البيانات…","Loading data…")}</div>`;
+ return view==="pick"?pick():view==="dash"?dash():view==="rfq"?rfq():view==="data"?data():view==="statuses"?statuses():view==="help"?help():view==="import"?importView():cat(view);}
 
 // ===== currency: prices can be typed in USD and are saved in QAR =====
 const PK=k=>CK(k)?"cost":"price";
@@ -342,7 +365,7 @@ async function loadUsers(){try{USERS=(await api({action:"users"})).users;}catch(
 function usersView(){if(!isAdmin())return `<div class="card">${T("هذه الصفحة للمسؤولين فقط","Admins only")}</div>`;
  if(!USERS){loadUsers();return `<div class="card">${T("جارٍ التحميل…","Loading…")}</div>`;}
  const ed=editUser?USERS.find(u=>u.username===editUser):null,pend=USERS.filter(u=>u.active==="pending");
- return `${pend.length?`<div class="card" style="border:2px solid #f0d58a"><h2>${T("طلبات بانتظار الموافقة","Waiting for approval")} (${pend.length})</h2>
+ return `${freezeCard()}${pend.length?`<div class="card" style="border:2px solid #f0d58a"><h2>${T("طلبات بانتظار الموافقة","Waiting for approval")} (${pend.length})</h2>
  <div class="wrap"><table><thead><tr><th>${T("اسم المستخدم","Username")}</th><th>${T("الاسم","Name")}</th><th>${T("تاريخ الطلب","Requested")}</th><th></th></tr></thead><tbody>
  ${pend.map(u=>`<tr><td dir="ltr">${esc(u.username)}</td><td>${esc(u.name)}</td><td>${esc(String(u.created||"").slice(0,10))}</td>
  <td style="white-space:nowrap"><button class="btn sm" onclick="approveUser('${jsq(u.username)}')">${T("موافقة","Approve")}</button> <button class="btn sm alt" onclick="delUser('${jsq(u.username)}',1)">${T("رفض","Reject")}</button></td></tr>`).join("")}
@@ -796,6 +819,7 @@ function statuses(){const n=s=>Object.keys(C).reduce((a,k)=>a+DB[k].filter(x=>x.
  <li>${T("لتغيير عدة بنود معًا: حدّدها ثم استخدم «تغيير حالة المحدد».","To change several items at once: tick them, then use “Change status of selected”.")}</li></ul></div>`;}
 function help(){return `<div class="card"><h2>${T("التعليمات","Instructions")}</h2><ol>
  <li>${T("لكل موظف حساب خاص (اسم مستخدم وكلمة مرور). أنشئ حسابك من «ليس لديك حساب؟ أنشئ حسابًا» في صفحة الدخول، وتستطيع الدخول بعد موافقة المسؤول من صفحة «المستخدمون». لتغيير كلمة المرور اضغط على اسمك أعلى الصفحة، وعند الانتهاء اضغط «تسجيل الخروج» خاصة على الأجهزة المشتركة.","Each person has their own account (username and password). Create yours with “No account yet? Create one” on the sign-in page; you can sign in once an admin approves it on the Users page. To change your password, click your name at the top; when you finish, press “Sign out”, especially on shared computers.")}</li>
+ <li>${T("يمكن للمسؤول إيقاف التعديل مؤقتًا من صفحة «المستخدمون» (مثلًا عند انتهاء فترة الإدخال). أثناء الإيقاف تظهر رسالة أعلى الصفحات، ويمكن للمستخدمين الاطلاع على البنود وتصديرها فقط، بينما يبقى المسؤولون قادرين على التعديل.","An admin can pause editing from the Users page (for example when the entry period ends). While paused, a message shows at the top of the pages and users can only view and export items; admins can still edit.")}</li>
  <li>${T("اختر مدرستك أولًا. يمكنك تغييرها من زر «تغيير المدرسة» أعلى الصفحة.","Choose your school first. You can change it with the “Change school” button at the top.")}</li>
  <li>${T("اختر الصفحة المناسبة من الشريط العلوي، وعبّئ الحقول (المعلّمة بـ * إلزامية). يُحسب الإجمالي تلقائيًا.","Pick the right page from the top bar and fill in the fields (* = required). The total is calculated automatically.")}</li>
  <li>${T("صفحات المصروفات التشغيلية (بلون مختلف في الشريط العلوي) تُدخل فيها التكلفة الإجمالية لكل بند مباشرة: المستلزمات المكتبية والقرطاسية (الصف والقسم والصنف والكمية والتكلفة الإجمالية)، والمطبوعات (اختر الفئة ثم أدرج الأصناف)، والضيافة ولوازم التنظيف (أصناف الضيافة كلٌّ بتكلفته، ولوازم التنظيف بند إجمالي)، أما التكاليف العمالية وصيانة المعدات والخدمات الصحية وهدايا الطلبة والموظفين فبند إجمالي بالتكلفة فقط.","Operating-expense pages (a different colour in the top bar) take the total cost of each line directly: Office Supplies & Stationery (grade, department, item, quantity and total cost), Printing (choose the category, then list the items), Hospitality & Cleaning (each hospitality item with its cost; cleaning supplies as one overall line), and Labour Costs, Equipment Maintenance, Health & Nursing Services and Student & Staff Gifts as one overall line with its cost only.")}</li>
