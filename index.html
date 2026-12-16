@@ -175,6 +175,11 @@ function tr(s){if(s==null)return "";s=String(s);
 const SN=id=>{const s=SCHOOLS.find(x=>x.id===id);return s?T(s.ar,s.en):"";};
 const fmt=n=>(+n||0).toLocaleString("en-US")+" "+T("ر.ق","QAR");
 const total=(k,r)=>CK(k)?(+r.cost||0):(+r.qty||0)*(+r.price||0);
+// Budget rule: only approved items (Approved, RFQ, Purchased, Received) count in budget totals.
+// Draft/Submitted are shown separately as "awaiting approval"; Rejected items stay in the lists but count nowhere.
+const stIx=x=>{const s=String(x.status||"").trim();let i=L.status.indexOf(s);if(i<0)i=L.status.findIndex(v=>v.split(" / ").some(p=>p.toLowerCase()===s.toLowerCase()));return i<0?0:i;};
+const isApproved=x=>[2,4,5,6].includes(stIx(x)), isRejected=x=>stIx(x)===3, isAwaiting=x=>stIx(x)<2;
+const bTotal=(k,rs,want=isApproved)=>rs.reduce((s,x)=>s+(want(x)?total(k,x):0),0);
 const hasPrice=(k,r)=>CK(k)?+r.cost>0:+r.price>0;
 const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 // table cell text: links are shown short (site name only) and open in a new tab; the full link is kept in the data and exports
@@ -579,12 +584,12 @@ function filterBar(k){const f=F(k),g=grpKey(k),rows=DB[k];
  return h;}
 function setF(k,key,v){F(k)[key]=v;updTable(k);}
 function updTable(k){const c=C[k],rows=filtered(k),pairs=dupPairs(k);
- document.getElementById("sum").textContent=`${rows.length}${rows.length!==DB[k].length?" / "+DB[k].length:""} ${T("بند","items")} — ${fmt(rows.reduce((s,x)=>s+total(k,x),0))}`;
+ document.getElementById("sum").textContent=`${rows.length}${rows.length!==DB[k].length?" / "+DB[k].length:""} ${T("بند","items")} — ${T("الميزانية المعتمدة","approved budget")} ${fmt(bTotal(k,rows))}${(a=>a?` · ${T("بانتظار الاعتماد","awaiting approval")} ${fmt(a)}`:"")(bTotal(k,rows,isAwaiting))}${(n=>n?` · ${T(`${n} مرفوض (غير محسوب)`,`${n} rejected (not counted)`)}`:"")(rows.filter(isRejected).length)}`;
  const b=document.getElementById("dupb");b.textContent=`${T("فحص التكرار","Check duplicates")} (${pairs.length})`;b.classList.toggle("alt",!pairs.length);
  document.getElementById("dup").innerHTML=dupOpen===k?dupHTML(k,pairs):"";
  const vis=new Set(rows.map(x=>x.id));SEL.forEach(i=>vis.has(i)||SEL.delete(i));
  document.getElementById("tw").innerHTML=`<table id="t"><thead><tr><th><label class="chk"><input type="checkbox" id="selall" title="${T("تحديد الكل","Select all")}" aria-label="${T("تحديد الكل","Select all")}" onchange="selAll('${k}',this.checked)">${T("م","#")}</label></th>${c.f.map(f=>`<th>${esc(tr(f[1]))}</th>`).join("")}${k==="subs"?`<th>${T("الأيام المتبقية","Days Left")}</th>`:""}<th>${T("الإجمالي","Total")}</th><th></th></tr></thead><tbody>
- ${rows.map((x,i)=>`<tr><td><label class="chk"><input type="checkbox" class="sel" aria-label="${T("تحديد البند","Select item")}" ${SEL.has(x.id)?"checked":""} onchange="selT('${jsq(x.id)}',this.checked)">${i+1}</label></td>${c.f.map(f=>`<td>${f[0]==="status"?statusSel(k,x):cell(shown(f,x[f[0]]))}</td>`).join("")}${k==="subs"?`<td>${days(x.end)}</td>`:""}<td>${fmt(total(k,x))}</td><td style="white-space:nowrap"><button class="btn sm" onclick="edit('${jsq(x.id)}')">${T("تعديل","Edit")}</button> <button class="btn sm alt" onclick="del('${k}','${jsq(x.id)}')">${T("حذف","Delete")}</button></td></tr>`).join("")||`<tr><td colspan="${c.f.length+4}" class="muted">${T("لا توجد بنود","No items")}</td></tr>`}
+ ${rows.map((x,i)=>`<tr><td><label class="chk"><input type="checkbox" class="sel" aria-label="${T("تحديد البند","Select item")}" ${SEL.has(x.id)?"checked":""} onchange="selT('${jsq(x.id)}',this.checked)">${i+1}</label></td>${c.f.map(f=>`<td>${f[0]==="status"?statusSel(k,x):cell(shown(f,x[f[0]]))}</td>`).join("")}${k==="subs"?`<td>${days(x.end)}</td>`:""}<td${isRejected(x)?` style="text-decoration:line-through;color:#999" title="${T("مرفوض – لا يُحسب في الميزانية","Rejected – not counted in the budget")}"`:isAwaiting(x)?` style="color:#777" title="${T("بانتظار الاعتماد – لا يُحسب في الميزانية بعد","Awaiting approval – not in the budget yet")}"`:""}>${fmt(total(k,x))}</td><td style="white-space:nowrap"><button class="btn sm" onclick="edit('${jsq(x.id)}')">${T("تعديل","Edit")}</button> <button class="btn sm alt" onclick="del('${k}','${jsq(x.id)}')">${T("حذف","Delete")}</button></td></tr>`).join("")||`<tr><td colspan="${c.f.length+4}" class="muted">${T("لا توجد بنود","No items")}</td></tr>`}
  </tbody></table>`;updSel();freeze();}
 // ===== pick several items and delete them together =====
 let SEL=new Set();
@@ -816,18 +821,19 @@ async function exportXlsx(empty){try{await loadXLSX();const wb=XLSX.utils.book_n
 function labGo(i){F("labs").g=L.labs[i];go("labs");}
 // open a page showing only its items without a price (no page given: the first page that has some)
 function npGo(k){k=k||Object.keys(C).find(c=>DB[c].some(x=>!hasPrice(c,x)));if(!k)return;flt[k]={g:"",by:"",type:"",q:"",np:true};go(k);}
-function dash(){let T0=0,N=0,NP=0,PEND=0;
- const rows=Object.entries(C).map(([k,c])=>{const r=DB[k],t=r.reduce((s,x)=>s+total(k,x),0),np=r.filter(x=>!hasPrice(k,x)).length,p=r.filter(x=>x.status===L.status[1]).length;T0+=t;N+=r.length;NP+=np;PEND+=p;
-  const head=c.op&&k===Object.keys(C).find(x=>C[x].op)?`<tr><th colspan="5" style="text-align:start;background:#f3ead7">${T("المصروفات التشغيلية","Operating expenses")}</th></tr>`:"";
-  return `${head}<tr><td><a href="#" onclick="go('${k}');return false">${esc(tr(c.title))}</a></td><td>${r.length}</td><td>${fmt(t)}</td><td>${np?`<a href="#" style="color:#b00020;font-weight:bold" onclick="npGo('${k}');return false" title="${T("اعرض البنود دون سعر","Show the items without a price")}">${np}</a>`:0}</td><td>${p}</td></tr>`;}).join("");
+function dash(){let T0=0,TA=0,N=0,NP=0,PEND=0,REJ=0;
+ const rows=Object.entries(C).map(([k,c])=>{const r=DB[k],t=bTotal(k,r),ta=bTotal(k,r,isAwaiting),rj=r.filter(isRejected).length,np=r.filter(x=>!hasPrice(k,x)).length,p=r.filter(x=>x.status===L.status[1]).length;T0+=t;TA+=ta;REJ+=rj;N+=r.length;NP+=np;PEND+=p;
+  const head=c.op&&k===Object.keys(C).find(x=>C[x].op)?`<tr><th colspan="7" style="text-align:start;background:#f3ead7">${T("المصروفات التشغيلية","Operating expenses")}</th></tr>`:"";
+  return `${head}<tr><td><a href="#" onclick="go('${k}');return false">${esc(tr(c.title))}</a></td><td>${r.length}</td><td><b>${fmt(t)}</b></td><td style="color:#777">${fmt(ta)}</td><td>${rj}</td><td>${np?`<a href="#" style="color:#b00020;font-weight:bold" onclick="npGo('${k}');return false" title="${T("اعرض البنود دون سعر","Show the items without a price")}">${np}</a>`:0}</td><td>${p}</td></tr>`;}).join("");
  const exp=DB.subs.filter(x=>{const d=days(x.end);return d!==""&&d>=0&&d<=60;}).length;
- const labRows=L.labs.map(l=>{const r=DB.labs.filter(x=>x.lab===l),sum=t=>r.filter(x=>!t||x.itemType===t).reduce((s,x)=>s+total("labs",x),0);
+ const labRows=L.labs.map(l=>{const r=DB.labs.filter(x=>x.lab===l),sum=t=>bTotal("labs",r.filter(x=>!t||x.itemType===t));
   return `<tr><td><a href="#" onclick="labGo(${L.labs.indexOf(l)});return false">${esc(tr(l))}</a></td><td>${r.length}</td><td>${fmt(sum(L.itemType[0]))}</td><td>${fmt(sum(L.itemType[1]))}</td><td>${fmt(sum())}</td></tr>`;}).join("");
- const k=[[T("إجمالي التكلفة التقديرية","Total Est. Cost"),fmt(T0)],[T("إجمالي عدد البنود","Total Items"),N],[T("بنود دون سعر","Items without Price"),NP],[T("طلبات بانتظار الاعتماد","Pending Approval"),PEND],[T("اشتراكات تنتهي خلال 60 يومًا","Subscriptions Expiring in 60 Days"),exp]];
+ const k=[[T("الميزانية المعتمدة","Approved Budget"),fmt(T0)],[T("إجمالي عدد البنود","Total Items"),N],[T("بنود دون سعر","Items without Price"),NP],[T("طلبات بانتظار الاعتماد","Pending Approval"),PEND],[T("اشتراكات تنتهي خلال 60 يومًا","Subscriptions Expiring in 60 Days"),exp]];
  return `${!REMOTE?`<p class="note">${T("تنبيه: الموقع غير متصل بجدول مشترك بعد، لذلك تُحفظ البيانات في هذا المتصفح فقط ولا يراها الآخرون.","Note: the site isn't connected to a shared sheet yet, so data is saved in this browser only and others can't see it.")}</p>`:""}
  <div class="kpis">${k.map(([a,b],i)=>i===2&&b?`<a href="#" class="kpi" style="display:block;color:inherit;text-decoration:none;cursor:pointer" onclick="npGo();return false" title="${T("اعرض البنود دون سعر","Show the items without a price")}">${a}<b style="color:#b00020">${b} ›</b></a>`:`<div class="kpi">${a}<b>${b}</b></div>`).join("")}</div>
- <div class="card"><h3>${T("حسب الفئة","By Category")}</h3><div class="wrap"><table><thead><tr><th>${T("الفئة","Category")}</th><th>${T("عدد البنود","Items")}</th><th>${T("الإجمالي","Total")}</th><th>${T("دون سعر","No Price")}</th><th>${T("بانتظار الاعتماد","Pending")}</th></tr></thead><tbody>${rows}</tbody></table></div></div>
- <div class="card"><h3>${T("سجل المختبرات","Labs Register")}</h3><div class="wrap"><table><thead><tr><th>${T("المختبر","Lab")}</th><th>${T("عدد البنود","Items")}</th><th>${T("مستهلكات","Consumables")}</th><th>${T("أصول","Assets")}</th><th>${T("الإجمالي","Total")}</th></tr></thead><tbody>${labRows}</tbody></table></div></div>`;}
+ <p class="muted" style="margin:4px 2px 10px">${T(`تُحسب في الميزانية البنود المعتمدة فقط («${tr(L.status[2])}» و«${tr(L.status[4])}» و«${tr(L.status[5])}» و«${tr(L.status[6])}»). البنود بانتظار الاعتماد (${fmt(TA)}) لا تُحسب حتى تُعتمد، والبنود المرفوضة (${REJ}) تبقى في القوائم ولا تُحسب.`,`Only approved items count in the budget (${tr(L.status[2])}, ${tr(L.status[4])}, ${tr(L.status[5])}, ${tr(L.status[6])}). Items awaiting approval (${fmt(TA)}) are not counted until approved; rejected items (${REJ}) stay in the lists but are not counted.`)}</p>
+ <div class="card"><h3>${T("حسب الفئة","By Category")}</h3><div class="wrap"><table><thead><tr><th>${T("الفئة","Category")}</th><th>${T("عدد البنود","Items")}</th><th>${T("الميزانية المعتمدة","Approved budget")}</th><th>${T("بانتظار الاعتماد (ر.ق)","Awaiting approval (QAR)")}</th><th>${T("مرفوض","Rejected")}</th><th>${T("دون سعر","No Price")}</th><th>${T("بانتظار الاعتماد","Pending")}</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+ <div class="card"><h3>${T("سجل المختبرات","Labs Register")}</h3><div class="wrap"><table><thead><tr><th>${T("المختبر","Lab")}</th><th>${T("عدد البنود","Items")}</th><th>${T("مستهلكات","Consumables")}</th><th>${T("أصول","Assets")}</th><th>${T("الإجمالي المعتمد","Approved total")}</th></tr></thead><tbody>${labRows}</tbody></table></div></div>`;}
 
 function rfq(){const srcs=[["tech",C.tech.title],["books",C.books.title],["research",C.research.title],["comp",C.comp.title],["dept",C.dept.title],["furn",C.furn.title],...L.labs.map(l=>["lab:"+l,l])];
  if(!srcs.some(s=>s[0]===rfqSrc)) rfqSrc="tech";
@@ -887,6 +893,7 @@ function statuses(){const n=s=>Object.keys(C).reduce((a,k)=>a+DB[k].filter(x=>x.
  <p style="font-size:1.05em">${flow}</p><p class="muted">${T(`أو «${tr(L.status[3])}» بعد «${tr(L.status[1])}».`,`Or “${tr(L.status[3])}” after “${tr(L.status[1])}”.`)}</p>
  <div class="wrap"><table><thead><tr><th>${T("الحالة","Status")}</th><th>${T("المعنى","What it means")}</th><th>${T("عدد البنود الآن","Items now")}</th></tr></thead><tbody>
  ${L.status.map((s,i)=>`<tr><td><b>${esc(tr(s))}</b></td><td>${esc(T(...ST_INFO[i]))}</td><td>${n(s)}</td></tr>`).join("")}</tbody></table></div>
+ <h3>${T("الميزانية","Budget")}</h3><p>${T(`تُحسب في الميزانية البنود المعتمدة فقط: «${tr(L.status[2])}» و«${tr(L.status[4])}» و«${tr(L.status[5])}» و«${tr(L.status[6])}». البنود «${tr(L.status[0])}» و«${tr(L.status[1])}» تظهر منفصلة كـ«بانتظار الاعتماد» ولا تُحسب حتى تُعتمد. البنود «${tr(L.status[3])}» تبقى في القوائم لكنها لا تُحسب أبدًا.`,`Only approved items count in the budget: ${tr(L.status[2])}, ${tr(L.status[4])}, ${tr(L.status[5])} and ${tr(L.status[6])}. ${tr(L.status[0])} and ${tr(L.status[1])} items are shown separately as “awaiting approval” and only count once approved. ${tr(L.status[3])} items stay in the lists but never count.`)}</p>
  <h3>${T("تغيير الحالة","Changing a status")}</h3><ul>
  <li>${T("اختر الحالة الجديدة من القائمة المنسدلة في عمود «الحالة» بالجدول، وتُحفظ فورًا.","Pick the new status from the drop-down in the table's “Status” column; it saves straight away.")}</li>
  <li>${T("لتغيير عدة بنود معًا: حدّدها ثم استخدم «تغيير حالة المحدد».","To change several items at once: tick them, then use “Change status of selected”.")}</li></ul></div>`;}
